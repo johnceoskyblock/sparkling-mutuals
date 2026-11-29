@@ -70,19 +70,51 @@ function Assert-ShipUnchanged([string]$Expected) {
         throw 'Local files or HEAD changed during the operation. No further steps will run.'
     }
 }
+function Test-ShipDependencyDownloadFailure([string]$Log) {
+    # Only dependency resolution outages qualify, never compiler/test failures or publication errors.
+    return $Log -match 'Could not resolve all files for configuration' -and
+        $Log -match 'Could not (?:GET|HEAD|get resource)' -and
+        $Log -match 'Received status code (?:429|502|503|504) from server' -and
+        $Log -notmatch 'AssertionFailedError|Compilation error|(?:^|\n)[^\n]*\be: file:|\d+ tests completed, [1-9]\d* failed|Execution failed for task ''[^'']*:test'''
+}
+function Test-ShipRetryableWorkflow([long]$RunId) {
+    try {
+        $pages = Invoke-ShipJson @('api','--hostname','github.com',"$api/actions/runs/$RunId/jobs?filter=latest&per_page=100",'--paginate','--slurp')
+        $failed = @($pages | ForEach-Object { $_.jobs } | Where-Object { $_.conclusion -eq 'failure' -and $_.name -ne 'build' })
+        if (!$failed.Count) { return $false }
+        foreach ($job in $failed) {
+            $log = Invoke-ShipNative gh @('api','--hostname','github.com',"$api/actions/jobs/$($job.id)/logs",'--allow-escape-sequences')
+            if (!(Test-ShipDependencyDownloadFailure $log)) { return $false }
+        }
+        return $true
+    } catch {
+        # Missing logs or failed inspection must stop shipping, not permit a retry.
+        return $false
+    }
+}
 function Wait-ShipWorkflow([string]$Workflow,[string]$Sha,[string]$Branch,[string]$Event) {
     $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
     $runId = $null
+    $transientRetries = 0
+    $retriedAttempt = 0
     do {
         $runs = Invoke-ShipJson @('api','--hostname','github.com',"$api/actions/workflows/$Workflow/runs?head_sha=$Sha&event=$Event&per_page=100")
         $run = @($runs.workflow_runs | Where-Object { $_.head_sha -eq $Sha -and $_.head_branch -eq $Branch -and $_.event -eq $Event } |
             Sort-Object id -Descending | Select-Object -First 1)
         if ($run.Count) {
             $current = $run[0]
-            if ($runId -ne $current.id) { $runId = $current.id; Write-Host "Waiting for $Workflow : $($current.html_url)" }
-            if ($current.status -eq 'completed') {
-                if ($current.conclusion -ne 'success') { throw "Workflow $Workflow failed ($($current.conclusion)): $($current.html_url). Fix/retry it in GitHub; no automatic failure bypass." }
-                return $current.html_url
+            if ($runId -ne $current.id) { $runId = $current.id; $retriedAttempt = 0; Write-Host "Waiting for $Workflow : $($current.html_url)" }
+            # After a rerun, GitHub can briefly return the old completed attempt.
+            if ($current.status -eq 'completed' -and (!$retriedAttempt -or $current.run_attempt -gt $retriedAttempt)) {
+                if ($current.conclusion -eq 'success') { return $current.html_url }
+                if ($current.conclusion -eq 'failure' -and $transientRetries -lt 2 -and (Test-ShipRetryableWorkflow $current.id)) {
+                    $transientRetries++
+                    $retriedAttempt = $current.run_attempt
+                    Write-Host "Dependency download outage detected. Retrying failed jobs ($transientRetries/2): $($current.html_url)"
+                    Invoke-ShipNative gh @('run','rerun',"$($current.id)",'--failed','--repo',$repository) | Out-Host
+                } else {
+                    throw "Workflow $Workflow failed ($($current.conclusion)): $($current.html_url). Non-transient failure or dependency retries exhausted; no failure bypass."
+                }
             }
         }
         if ((Get-Date) -gt $deadline) { throw "Timed out waiting for $Workflow at $Sha. Inspect GitHub Actions before retrying." }

@@ -331,6 +331,8 @@ try {
         $notes = Join-Path $fixtures 'notes.txt'
         Expect-Failure { & $ship -RepositoryPath $work -Message 'Bad manifest' -Version 4.3.10 -NotesFile $notes } 'public manifest disagrees'
     }
+    & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Ship.Retry.Tests.ps1')
+    if ($LASTEXITCODE -ne 0) { throw 'Workflow retry regression tests failed.' }
     Write-Host "$passed shipping script tests passed. No real GitHub or HTTP requests were made."
 } finally {
     Remove-Item Function:\gh,Function:\Invoke-WebRequest -ErrorAction SilentlyContinue
