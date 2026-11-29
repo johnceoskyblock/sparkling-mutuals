@@ -1,16 +1,10 @@
-## What’s New in 5.0.3
-
-### Re-release fix
-
-- **History imports** now preserve the correct hour across the daylight-saving clock rollback. Reimporting the same dated log announcement repairs older timestamps before deduplication while preserving live catch details.
+## Unreleased
 
 ### All editions
 
-- **Safari history** now recognizes Main Hypixel subdomains such as `eu.hypixel.net` and `stuck.hypixel.net`. Use **Import logs** in History to recover missing runs, Sparkling catches, and encounter checks, including the totals shown by `!doom`, `!wumpa`, and `!gemzie`. Alpha sessions are excluded.
+- Added `/ticket [IGN]` to view Safari ticket counts using the same lookup as `!ticket`. Omit the name to check yourself; results appear only in your local chat.
 
-### Standard edition
-
-- Modrinth version uploads now leave the changelog blank. Release notes are available on GitHub, and in-game highlights are available in **What’s New**.
+- Honeybug's **Always On** option now also keeps its remaining nest markers visible when Honeybug checks are no longer required, including after biome completion. Confirmed punched/resolved nests stay hidden. Existing critter styles, biome controls and the main ESP switch still apply. Standard keeps its loaded-block and local-visibility checks.
 
 ## Downloads
 

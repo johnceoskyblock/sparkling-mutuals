@@ -97,10 +97,13 @@ object BeeNests {
         val camera = client.gameRenderer.smCamera.position()
         val showWalls = SafariAssist.biome == SafariBiome.CAVERN
         val markers = when {
-            SafariAssist.biome == SafariBiome.FOREST &&
+            (SafariAssist.biome == SafariBiome.FOREST || SafariHelperRules.alwaysOnHoneybugNests() ||
+                !SafariEspConfig.groups.getValue("forest").onlyInBiome) &&
+                SafariEspConfig.styledHighlight("Honeybug") && SafariEspConfig.groups.getValue("forest").enabled &&
                 SafariHelperRules.showNests(SafariFullClear.mode, SafariTracking.ledger.current, SafariSparklingMode.state) ->
                 survey.waypoints(SafariHelperRules.showNests(SafariFullClear.mode,
-                    SafariTracking.ledger.current, SafariSparklingMode.state)).mapNotNull { waypoint ->
+                    SafariTracking.ledger.current, SafariSparklingMode.state),
+                    ignoreBiomeClear = SafariHelperRules.alwaysOnHoneybugNests()).mapNotNull { waypoint ->
                     val pos = positions.getValue(waypoint.position)
                     val loaded = level.isLoaded(pos)
                     if (!waypoint.nest || !loaded || !level.getBlockState(pos).`is`(Blocks.BEE_NEST) ||
