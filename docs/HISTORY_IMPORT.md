@@ -78,6 +78,8 @@ Reward summary rows provide actual essence, Hunting XP and total shards even whe
 
 A matching log leaves a live run’s recorded details intact. Existing imported runs can gain more complete capture, split, and reward data. Re-importing the same logs preserves one record per run. Uniqueness is reconciled across the combined chronological history: estimated flags follow first occurrence, and older catcher-based unique flags are cleared for repeated species. Verified pre-owned first catches stay non-unique. Imported flags can affect [`!since unique`](SINCE_COMMAND.md).
 
+When a log records the daylight-saving clock rollback, catches in the repeated hour keep their later UTC offset. Reimporting the exact dated archive file and announcement line repairs an older parsed Sparkling timestamp before deduplication. A similar catcher/species at a different source or time is not sufficient evidence to delete a record. API totals remain a comparison, never a target used to trim history.
+
 ### Achievements
 
 Bests, Achievements and Stats use short labels without You/Party/Dex category tags. Hover for capture scope, counting rules and data sources. Single-run records are clickable and jump to their run. Personal boss PBs show Solo and Assisted (the stored Duo category); the hover explains the actual prerequisite evidence rather than implying an exact party size.

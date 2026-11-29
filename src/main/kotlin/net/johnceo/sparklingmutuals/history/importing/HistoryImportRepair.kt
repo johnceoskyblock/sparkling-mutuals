@@ -15,6 +15,18 @@ object HistoryImportRepair {
     fun sparklings(saved: MutableList<SparklingEntry>, found: List<SparklingEntry>, alpha: List<SparklingEntry>,
                    foreign: List<SparklingEntry> = emptyList()): Int {
         val before = saved.size
+        // A re-read of the exact announcement is stronger evidence than its old parsed date/offset.
+        val sources = found.filter { it.at > 0 && it.logLine > 0 &&
+            it.logFile.replace('\\', '/').substringAfterLast('/').matches(Regex("""\d{4}-\d{2}-\d{2}-.+""")) }
+            .groupBy { it.logFile to it.logLine }
+        saved.forEach { old ->
+            if (old.logFile.isNotBlank() && old.logLine > 0) {
+                sources[old.logFile to old.logLine]?.singleOrNull()?.takeIf { event ->
+                    (old.ownerUuid == null || event.ownerUuid == null || old.ownerUuid == event.ownerUuid) &&
+                        old.player.equals(event.player, true) && old.critter.equals(event.critter, true)
+                }?.let { old.at = it.at }
+            }
+        }
         // A verified main-server copy wins over conflicting metadata in an overlapping export.
         saved.removeAll { old ->
             (alpha.any { same(old, it) } || foreign.any { same(old, it) && old.logFile == it.logFile }) &&
@@ -23,7 +35,9 @@ object HistoryImportRepair {
         val retained = Collections.newSetFromMap(IdentityHashMap<SparklingEntry, Boolean>())
         // One-to-one matching preserves two genuine same-species catches when both are present in logs.
         found.sortedBy { it.at }.forEach { event ->
-            saved.filter { it !in retained && same(it, event) }.minByOrNull { abs(it.at - event.at) }?.let { retained += it }
+            saved.filter { it !in retained && same(it, event) }
+                .minWithOrNull(compareBy<SparklingEntry> { it.uniqueEstimated }.thenBy { abs(it.at - event.at) })
+                ?.let { retained += it }
         }
         saved.removeAll { old -> old !in retained && found.any { same(old, it) } }
         return before - saved.size
