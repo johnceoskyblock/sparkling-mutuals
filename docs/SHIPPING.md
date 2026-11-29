@@ -90,7 +90,7 @@ Release mode also:
 4. Lets the tag-triggered Actions build, test, and verify Minecraft **26.1.2, 26.2, and 26.3**, then publish the verified JARs.
 5. Checks the published release identity, latest-release metadata, tag, notes, and title. Downloads the expected GitHub assets and verifies sizes and SHA-256 hashes. For the consolidated layout, it also checks the manifest's version, Minecraft targets, and JAR sizes and hashes against the verified assets.
 
-The tag workflow uploads one Modrinth version per Minecraft target after GitHub publication succeeds. For example, Minecraft 26.3 gets version number `5.1.0+mc26.3` and changelog title `5.1.0 for 26.3`. Each upload declares Fabric API and Fabric Language Kotlin and uses the GitHub release notes with the Full-only and download sections removed. Stable tags use the Release channel and supported beta tags use Beta. A manual workflow rehearsal runs the publisher tests and builds artifacts.
+The tag workflow uploads one Modrinth version per Minecraft target after GitHub publication succeeds. For example, Minecraft 26.3 gets version number `5.1.0+mc26.3` and title `5.1.0 for 26.3`. Each upload declares Fabric API and Fabric Language Kotlin and leaves the Modrinth changelog blank. GitHub release notes and in-game What’s New content are not copied to Modrinth. Stable tags use the Release channel and supported beta tags use Beta. A manual workflow rehearsal runs the publisher tests and builds artifacts.
 
 If the Modrinth job fails after GitHub has published, fix the cause and rerun failed jobs on the same Actions run. The job skips matching uploads and reports conflicts with existing files. This workflow applies to future release tags containing the integration.
 

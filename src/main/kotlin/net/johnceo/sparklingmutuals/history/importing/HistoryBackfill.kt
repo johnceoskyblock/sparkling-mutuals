@@ -19,11 +19,15 @@ import net.johnceo.sparklingmutuals.safari.SafariRules
 internal object HistoryBackfill {
     enum class Realm { UNKNOWN, MAIN, ALPHA, OTHER;
         companion object {
-            fun fromHost(host: String?) = when (host?.lowercase(Locale.ROOT)?.substringBefore(':')) {
-                null, "" -> UNKNOWN
-                "alpha.hypixel.net" -> ALPHA
-                "hypixel.net", "mc.hypixel.net", "proxy.hypixel.net", "www.hypixel.net" -> MAIN
-                else -> OTHER
+            fun fromHost(host: String?): Realm {
+                val name = host?.trim()?.substringBefore(':')?.removeSuffix(".")?.lowercase(Locale.ROOT)
+                return when {
+                    name.isNullOrEmpty() -> UNKNOWN
+                    name == "hypixel.net" -> MAIN
+                    !name.endsWith(".hypixel.net") -> OTHER
+                    name.startsWith("alpha") -> ALPHA
+                    else -> MAIN
+                }
             }
         }
     }

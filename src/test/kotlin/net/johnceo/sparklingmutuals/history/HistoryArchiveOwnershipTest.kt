@@ -98,6 +98,30 @@ class HistoryArchiveOwnershipTest {
         assertEquals(listOf(SafariEncounter.WUMPA, SafariEncounter.GEMZIE), result.encounters.map { it.encounter })
     }
 
+    @Test fun `Hypixel game subdomains import all history while Alpha and lookalike domains stay excluded`() {
+        log("2026-10-10-1.log.gz", client("13:00:00", "[SM History] Account $owner Former"),
+            client("13:00:01", "Connecting to eu.hypixel.net, 25565"),
+            system("13:00:02", ticket), system("13:00:03", hotspot),
+            system("13:01:00", SafariEncounter.DOOMSPIRAL.announcement),
+            client("13:01:00", SafariEncounter.DOOMSPIRAL.announcement),
+            system("13:01:30", shiny), system("13:01:30", receipt), system("13:02:00", summary),
+            client("13:03:00", "Connecting to alpha-alt.hypixel.net, 25565"),
+            system("13:03:01", SafariEncounter.DOOMSPIRAL.announcement),
+            client("13:04:00", "Connecting to fakehypixel.net, 25565"),
+            system("13:04:01", SafariEncounter.DOOMSPIRAL.announcement),
+            client("13:05:00", "Connecting to hypixel.net.example.com, 25565"),
+            system("13:05:01", SafariEncounter.DOOMSPIRAL.announcement),
+            client("13:06:00", "Connecting to STUCK.HYPIXEL.NET., 25565"),
+            system("13:06:01", "Party > Former: ${SafariEncounter.DOOMSPIRAL.announcement}"),
+            system("13:06:02", SafariEncounter.DOOMSPIRAL.announcement))
+
+        val result = LogImporter.read(folder, "Former", ownerUuid = owner).join()
+
+        assertEquals(1, result.runs.size)
+        assertEquals(true, result.sparklings.single().personal)
+        assertEquals(listOf(SafariEncounter.DOOMSPIRAL, SafariEncounter.DOOMSPIRAL), result.encounters.map { it.encounter })
+    }
+
     @Test fun `verified encounters count without a run or ticket and a chamber adds three checks`() {
         log("2026-10-12-1.log", client("12:00:00", "[SM History] Account $owner Former"),
             client("12:00:01", "Connecting to hypixel.net, 25565"),

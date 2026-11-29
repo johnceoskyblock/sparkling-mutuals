@@ -1,4 +1,7 @@
 {
+  "5.0.3": [
+    {"audience":"shared", "title":"Recover missing Safari history", "details":"Choose Import logs in History to recover missing runs, Sparkling catches, and encounter checks from Main Hypixel addresses like eu.hypixel.net and stuck.hypixel.net. This also updates your !doom, !wumpa, and !gemzie totals."}
+  ],
   "5.0.2": [
     {"audience":"shared", "title":"Unique biome completion", "details":"Biome reports and banners use required captures and the party-needed checks you enable in Safari → Modes → Sparkling Checks Options. Use !sparkle <critter> on/off to change an optional check for the party or !sparkle after clear on/off to show remaining checks after a clear."},
     {"audience":"shared", "title":"Party mode commands and dye streaks", "details":"Use !unique, !fc, or !sparkle to switch Safari modes for the party. Use !since dye to see each responding player's saved runs since their last Emerald Dye. See !commands for the grouped command list."},

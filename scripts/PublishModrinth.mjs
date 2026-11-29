@@ -8,22 +8,6 @@ const repository = 'johnceoskyblock/sparkling-mutuals';
 const slug = 'sparklingmutuals';
 const dependencies = ['P7dR8mSH', 'Ha28R6CL'].map(project_id => ({ project_id, dependency_type: 'required' }));
 
-export function standardChangelog(body) {
-  const output = [];
-  let excludedLevel = 0;
-  for (const line of (body ?? '').split(/\r?\n/)) {
-    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
-    if (heading) {
-      const level = heading[1].length;
-      const label = heading[2].replace(/[*`]/g, '').trim();
-      if (excludedLevel && level <= excludedLevel) excludedLevel = 0;
-      if (!excludedLevel && /^(?:full\b|upcoming full\b|downloads$)/i.test(label)) excludedLevel = level;
-    }
-    if (!excludedLevel) output.push(line);
-  }
-  return output.join('\n').trim();
-}
-
 const hash = (algorithm, contents) => createHash(algorithm).update(contents).digest('hex');
 
 export async function standardFiles(directory, tag) {
@@ -95,7 +79,7 @@ export async function uploadStandardRelease({ directory, tag, release, token, re
       project_id: project.id,
       name: `${file.version} for ${file.minecraft}`,
       version_number: file.number,
-      changelog: standardChangelog(release.body),
+      changelog: '',
       version_type: channel,
       loaders: ['fabric'],
       game_versions: [file.minecraft],
