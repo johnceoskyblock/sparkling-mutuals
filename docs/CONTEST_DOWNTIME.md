@@ -88,3 +88,11 @@ Contest completion, tier, score and warnings are retained in memory per account/
 2026-10-20 - Added per-member twenty-second contest-hold release from Torrhus server travel notices, allowing non-mod party members to resume without readiness chat.
 
 2026-10-19 (America/New_York) — Audited schedule, request gates, ticket/readiness release and lifecycle against source `93de7ff3b0de2ccdd4a42bf48bc19efda6e9caee`. See [documentation conventions](DOCUMENTATION_GUIDE.md).
+
+## Unclaimed reward capacity reminder
+
+All editions warn once at **26 or 27 unclaimed contest awards** and show a persistent **Ticket rewards full—claim your tickets!** panel at **28**. The near-full panel lasts five seconds; entering full also sends one local chat notice. Repeated observations do not spam chat. Claiming enough rewards to drop below 26 rearms the near-full warning; a new transition to full can warn again.
+
+The observer reads the `Claim your rewards!` item in Miria's menu, including its `You have N unclaimed award(s)!` count and reward-summary lore. This is unclaimed contest awards, not owned Safari Tickets. Open Miria's reward summary to establish/refresh the count; after Bulk Claim, return to the summary so its updated count can clear the reminder. Blank/loading slots in `Your Contests` never imply that space was freed. The mod does not open menus, claim rewards, estimate new awards from scores, or query a backend for this feature.
+
+The display is centered near the top of the screen and uses the Miria panel appearance. It respects hidden GUI and is hidden in the HUD editor. Counts are session-memory only and reset on disconnect/account change, observed profile switch, or leaving confirmed Hypixel SkyBlock. A new session requires a fresh menu observation. This prevents another profile's or an old connection's full count from producing a warning; unseen rewards cannot be tracked before a new observation.

@@ -75,6 +75,7 @@ object SparklingMutuals : ModInitializer {
         DoomspiralLottery.register()
         CapsulePreview.register()
         net.johnceo.sparklingmutuals.safari.SafariEntryCooldown.register()
+        net.johnceo.sparklingmutuals.contest.TicketRewardReminder.register()
         PartyManager.init()
         net.johnceo.sparklingmutuals.safari.StandardSafariKeys.register()
         SafariTracking.register()

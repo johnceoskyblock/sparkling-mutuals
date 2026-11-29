@@ -1,6 +1,8 @@
-## Unreleased
+## v5.0.4
 
 ### All editions
+
+- **Unclaimed ticket rewards reminder:** Miria's reward summary now warns at 26/28 awards and keeps a full reminder on screen at 28/28, with one local chat notice per full transition. Open the summary to refresh the count after claiming. A new connection or profile needs a fresh observation; this tracks unclaimed rewards, not owned tickets.
 
 - Added `/ticket [IGN]` to view Safari ticket counts using the same lookup as `!ticket`. Omit the name to check yourself; results appear only in your local chat.
 

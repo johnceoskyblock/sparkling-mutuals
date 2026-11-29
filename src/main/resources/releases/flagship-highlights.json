@@ -1,4 +1,8 @@
 {
+  "5.0.4": [
+    {"audience":"shared", "title":"Unclaimed ticket reward reminders", "details":"Open Miria's reward summary to check unclaimed awards. Get a warning at 26/28 and a persistent full reminder at 28/28. Return to the summary after claiming to refresh the count; a new connection or profile needs a fresh observation."},
+    {"audience":"shared", "title":"Ticket lookup and Honeybug nests", "details":"Use /ticket [IGN] to check Safari Ticket balances in local chat. Honeybug Always On now includes remaining nests after biome completion; Standard keeps its visibility rules."}
+  ],
   "5.0.3": [
     {"audience":"shared", "title":"Recover missing Safari history", "details":"Choose Import logs in History to recover missing runs, Sparkling catches, and encounter checks from Main Hypixel addresses like eu.hypixel.net and stuck.hypixel.net. This also updates your !doom, !wumpa, and !gemzie totals."}
   ],
