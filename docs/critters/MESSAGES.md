@@ -24,6 +24,8 @@ The mod sends `[SM] Starting items: 2x Bag of Seeds; 1x Shining Coin` as an exam
 | First Class bonus | **No message** | Inspect inventory at run start, immediately after Head Start when present; do not require another grant message |
 | Party leader queue | `Queuing... (Attempt 1/3)` | Queue attempt; not successful arrival |
 | Server transfer | `Sending to server mini<4 character server name>...` | Transfer destination |
+| Party warp recipient | `Party Leader, <rank and name>, summoned you to their server.` | The party leader initiated a transfer |
+| Safari lobby arrival | `ᛜ <IGN> joined the Critter Safari.` | A recent summon followed by your own join marks this visit ineligible for PBs |
 | Leader admission | `[NPC] Safari Manager: I already saw your ticket, so you're free to go.` | Manager admission acknowledgement |
 | Member admission | `[NPC] Safari Manager: Looks good to me. Have fun out there!` | Manager admission acknowledgement |
 | Hotspot | `HOTSPOT! Your Hunting Hotspot is the <Biome Name> Biome!` | Run's hunting hotspot |

@@ -1,6 +1,8 @@
 # Personal and observed PBs
 
-Boss and unique biome records use local run start time. They use successful capture messages, never new API requests. Existing personal Full Clear biome PB behavior is unchanged; other players do not receive observed Full Clear biome records.
+Boss and biome PBs use the run start seen by the recording client. A Doomspiral PB must be at least 31 seconds. Other PBs must be at least 25 seconds.
+
+The client needs a Safari admission or personal hotspot announcement to record PBs. When Hypixel's party summon is followed by the player's Safari join notice, the visit is ineligible for PBs even if the player uses a ticket after arriving. The visit still counts toward Safari tracking.
 
 ## Boss classification
 
@@ -13,7 +15,7 @@ Boss and unique biome records use local run start time. They use successful capt
 
 ## Personal Unique biome PBs
 
-Catch each spawned type personally. Bluebird, Parakeet, Macaw, Rockmite and Snoozle may be waived only when `uniqueUnavailable` positively proves they never spawned. Missing or unloaded entities alone are not proof. A type captured by a teammate is not an absent spawn and still requires a personal catch. Recheck after captures and absence-confirming scans, so the final proof can stop the timer without a new capture. Full Clear and boss PB rules are unchanged.
+Catch each spawned type personally. Bluebird, Parakeet, Macaw, Rockmite and Snoozle may be waived only when `uniqueUnavailable` positively proves they never spawned. Missing or unloaded entities alone are not proof. A type captured by a teammate is not an absent spawn and still requires a personal catch. Recheck after captures and absence-confirming scans, so the final proof can stop the timer without a new capture. A solo completion without loot shares does not create a separate Party Unique record.
 
 ## Observed unique biome PBs
 
@@ -31,16 +33,23 @@ For each player with captures in that biome, store a Solo unique record if they 
 | `!pb doom IGN duo`, `!pb wumpa IGN duo` | Named player's observed Duo boss PB. |
 | `!pb forest IGN` | Named player's observed Solo unique Forest PB. Also accepts cavern, icy, haunted. |
 | `!pb forest IGN party` | Named player's observed Party unique Forest PB. Also accepts cavern, icy, haunted. |
+| `!pb <doom\|wumpa\|forest\|cavern\|icy\|haunted> best` | Fastest time for that target in the responding mod user's saved personal and observed PBs, with the player and category. |
+| `!pb doom solo best` or `!pb doom duo best` | Fastest boss PB in the selected category. Also accepts Wumpa. |
+| `!pb cavern solo best` or `!pb cavern party best` | Fastest Unique biome PB in the selected category. Also accepts Forest, Icy, and Haunted. |
 
-Current mode restrictions remain: boss commands are available in Unique/Sparkle, biome commands in Unique/Full Clear. Named biome queries always refer to observed unique records. Player name autocomplete includes named biome queries.
+Regular boss commands are available in Unique/Sparkle and regular biome commands in Unique/Full Clear. The `best` commands work in any mode. Named biome queries refer to observed Unique records. The unfiltered biome `best` lookup also includes personal Full Clear PBs. Autocomplete offers valid categories, `best`, and party player names.
+
+For example, `!pb doom best` can return `Player with Best Doomspiral PB: JohnCEO at 0:42.150 (Solo)`.
 
 When a named boss query targets the responding mod user, it returns their personal Solo/Duo PB, exactly as the unnamed command does. Other clients still return their observed record for that player; those records may differ because they did not witness every run. Older personal records do not need an observed entry to answer self-queries.
 
 ## Persistence
 
-All categories persist in `sparkling-mutuals-pbs.properties`, with case-insensitive player lookup. Existing migration from older PB config locations remains automatic. Observed categories have independent keys ending in `Millis` so migration can preserve the faster duplicate record.
+All categories persist in `sparkling-mutuals-pbs.properties` by Minecraft UUID, with the last known IGN used for display. Times below their category's minimum are removed when the file loads. After updating, the mod automatically resolves legacy player names in the background and keeps the faster time for each matching category. Name-only records are removed when Mojang confirms the IGN does not exist. Temporary lookup failures leave those records pending for a later retry. Unscoped personal PBs move to the configured history account when it connects, or to the first authenticated account if no history account is configured.
 
 ## Last updated
+
+2026-11-29 — Added category filters, rejected PBs from summoned visits, and raised the Doomspiral minimum to 31 seconds.
 
 2026-10-30 — Named self boss queries read the personal PB instead of a separate, potentially older observed table.
 

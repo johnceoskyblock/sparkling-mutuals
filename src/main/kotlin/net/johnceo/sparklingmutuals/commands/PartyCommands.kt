@@ -157,6 +157,7 @@ object PartyCommands {
                     state.request.command.kind == PartyCommandKind.DYE -> state.request.command.dyeResult(net.johnceo.sparklingmutuals.history.Achievements.emeraldDyes)
                     state.request.command.kind == PartyCommandKind.PROFIT -> SafariProfitReply.current(state.request.command.profitPeriod)
                     state.request.command.kind == PartyCommandKind.RATES -> SafariSparklingReply.currentRates()
+                    state.request.command.kind == PartyCommandKind.SPARKLING_CRITTER -> state.request.command.sparklingCritterResult()
                     state.request.command.encounter != null -> state.request.command.encounterResult()
                     else -> null
                 }

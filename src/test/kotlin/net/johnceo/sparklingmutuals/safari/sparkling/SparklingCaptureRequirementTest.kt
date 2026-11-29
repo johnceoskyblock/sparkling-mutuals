@@ -164,9 +164,13 @@ class SparklingCaptureRequirementTest {
             biome.critters.forEach { run.record(SafariCatch(it, personal = personal), 1000) }
             repeat(20) { run.observeSparkling(UUID.randomUUID(), "Billygoat") }
             val bests = SafariPersonalBests()
-            assertNotNull(bests.recordPartyUnique(biome, run, 2000))
-            if (personal) assertNotNull(bests.recordUnique(biome, run, 2000))
-            else assertNull(bests.recordUnique(biome, run, 2000), "shared catches cannot become a personal PB")
+            if (personal) {
+                assertNull(bests.recordPartyUnique(biome, run, 32000), "solo captures do not create a separate Party PB")
+                assertNotNull(bests.recordUnique(biome, run, 32000))
+            } else {
+                assertNotNull(bests.recordPartyUnique(biome, run, 32000))
+                assertNull(bests.recordUnique(biome, run, 32000), "shared catches cannot become a personal PB")
+            }
         }
     }
     @Test fun `duplicate sightings cannot block or retrigger a run complete alert`() {

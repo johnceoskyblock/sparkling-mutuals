@@ -3,6 +3,8 @@ package net.johnceo.sparklingmutuals.commands
 import net.johnceo.sparklingmutuals.api.SafariProfile
 import net.johnceo.sparklingmutuals.history.RunHistory
 import net.johnceo.sparklingmutuals.history.SafariSessionStats
+import net.johnceo.sparklingmutuals.history.SparklingEntry
+import net.johnceo.sparklingmutuals.history.SparklingLog
 
 internal object SafariSparklingReply {
     private const val RATES_PREFIX = "Session sparklings: "
@@ -14,6 +16,21 @@ internal object SafariSparklingReply {
 
     fun matchesCaptures(ign: String, body: String) = body.substringBefore(": ").equals(ign, true) &&
         captureCounts.matches(body.substringAfter(": ", ""))
+
+    private fun formatCritterCount(ign: String, critter: String, count: Int) =
+        "$ign has caught $count ${if (count == 1) critter else "${critter}s"}"
+
+    fun critterCount(ign: String, critter: String, history: List<SparklingEntry> = SparklingLog.entries): String {
+        val count = history.count { it.critter.equals(critter, true) && SparklingLog.isPersonal(it, ign) }
+        return formatCritterCount(ign, critter, count)
+    }
+
+    fun matchesCritterCount(ign: String, critter: String, body: String): Boolean {
+        val prefix = "$ign has caught "
+        if (!body.startsWith(prefix, true)) return false
+        val count = body.substring(prefix.length).substringBefore(' ').toIntOrNull() ?: return false
+        return count >= 0 && body.equals(formatCritterCount(ign, critter, count), true)
+    }
 
     fun currentRates() = rates(RunHistory.currentSessionStats())
 

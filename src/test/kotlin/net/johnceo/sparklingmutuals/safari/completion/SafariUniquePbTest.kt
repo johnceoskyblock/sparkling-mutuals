@@ -16,18 +16,18 @@ class SafariUniquePbTest {
         for (biome in SafariBiome.entries) {
             val solo = SafariRun(1000)
             biome.critters.dropLast(1).forEach { solo.record(SafariCatch(it, false, "Friend")) }
-            assertFalse(bests.recordObservedUnique(biome, solo, 3000))
+            assertFalse(bests.recordObservedUnique(biome, solo, 33000))
             solo.record(SafariCatch(biome.critters.last(), false, "Friend"))
-            assertTrue(bests.recordObservedUnique(biome, solo, 4000))
-            assertFalse(bests.recordObservedUnique(biome, solo, 5000))
-            assertTrue(bests.trackedResponse("friend", biome.label).endsWith("0:03.000"))
+            assertTrue(bests.recordObservedUnique(biome, solo, 34000))
+            assertFalse(bests.recordObservedUnique(biome, solo, 35000))
+            assertTrue(bests.trackedResponse("friend", biome.label).endsWith("0:33.000"))
             val mixed = SafariRun(1000)
             biome.critters.forEachIndexed { index, critter ->
                 mixed.record(SafariCatch(critter, index == 0, if (index == 0) null else "Friend"), self = "Me")
             }
-            assertTrue(bests.recordObservedUnique(biome, mixed, 3500))
-            assertTrue(bests.trackedResponse("Friend", biome.label, true).endsWith("0:02.500"))
-            assertTrue(bests.trackedResponse("Me", biome.label, true).endsWith("0:02.500"))
+            assertTrue(bests.recordObservedUnique(biome, mixed, 33500))
+            assertTrue(bests.trackedResponse("Friend", biome.label, true).endsWith("0:32.500"))
+            assertTrue(bests.trackedResponse("Me", biome.label, true).endsWith("0:32.500"))
             val query = PartyCommand.fromChat("Party > Me: !pb ${biome.label.lowercase()} Friend party")!!.command
             assertTrue(query.trackedPlayer); assertTrue(query.duo)
             assertTrue(query.matchesResponse(bests.trackedResponse("Friend", biome.label, true)))
@@ -73,11 +73,11 @@ class SafariUniquePbTest {
         val bests = SafariPersonalBests()
         assertNull(bests.recordUnique(SafariBiome.CAVERN, run, 999))
         assertTrue(run.uniqueBiomeClears.isEmpty())
-        assertNotNull(bests.recordUnique(SafariBiome.CAVERN, run, 5000))
+        assertNotNull(bests.recordUnique(SafariBiome.CAVERN, run, 35000))
         val ended = SafariRun(1000).apply {
             SafariBiome.CAVERN.critters.forEach { record(SafariCatch(it)) }; endedAt = 4000
         }
-        assertNull(bests.recordUnique(SafariBiome.CAVERN, ended, 5000))
+        assertNull(bests.recordUnique(SafariBiome.CAVERN, ended, 35000))
     }
     @Test fun `full clear and unique PBs persist independently with the selected reply type`() {
         val bests = SafariPersonalBests()

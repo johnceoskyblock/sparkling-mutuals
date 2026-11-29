@@ -55,14 +55,11 @@ object SafariLookup {
         PartyCommandKind.DYE -> command.dyeResult(net.johnceo.sparklingmutuals.history.Achievements.emeraldDyes)
         PartyCommandKind.PROFIT -> SafariProfitReply.current(command.profitPeriod)
         PartyCommandKind.RATES -> SafariSparklingReply.currentRates()
+        PartyCommandKind.SPARKLING_CRITTER -> command.forResponder(localName).sparklingCritterResult()
         PartyCommandKind.DOOM_CHECKS, PartyCommandKind.WUMPA_CHECKS, PartyCommandKind.GEMZIE_CHECKS ->
             command.forResponder(localName).encounterResult().orEmpty()
-        PartyCommandKind.PB_DOOM -> if (command.trackedPlayer) ConfigManager.personalBests.trackedResponse(command.ign, "Doomspiral", command.duo, localName) else ConfigManager.personalBests.response(localName, "Doomspiral", command.duo)
-        PartyCommandKind.PB_WUMPA -> if (command.trackedPlayer) ConfigManager.personalBests.trackedResponse(command.ign, "Wumpa", command.duo, localName) else ConfigManager.personalBests.response(localName, "Wumpa", command.duo)
-        PartyCommandKind.PB_FOREST -> if (command.trackedPlayer) ConfigManager.personalBests.trackedResponse(command.ign, "Forest", command.duo) else ConfigManager.personalBests.response(localName, "Forest")
-        PartyCommandKind.PB_HAUNTED -> if (command.trackedPlayer) ConfigManager.personalBests.trackedResponse(command.ign, "Haunted", command.duo) else ConfigManager.personalBests.response(localName, "Haunted")
-        PartyCommandKind.PB_ICY -> if (command.trackedPlayer) ConfigManager.personalBests.trackedResponse(command.ign, "Icy", command.duo) else ConfigManager.personalBests.response(localName, "Icy")
-        PartyCommandKind.PB_CAVERN -> if (command.trackedPlayer) ConfigManager.personalBests.trackedResponse(command.ign, "Cavern", command.duo) else ConfigManager.personalBests.response(localName, "Cavern")
+        PartyCommandKind.PB_DOOM, PartyCommandKind.PB_WUMPA, PartyCommandKind.PB_FOREST,
+        PartyCommandKind.PB_CAVERN, PartyCommandKind.PB_ICY, PartyCommandKind.PB_HAUNTED -> pbReply(command, localName)
         PartyCommandKind.SINCE_SPARKLING, PartyCommandKind.SINCE_UNIQUE, PartyCommandKind.SINCE_DYE -> SafariSinceReply.current(command)
         PartyCommandKind.HELP -> CommandHelp.partyReply()
         PartyCommandKind.MISSING_RUN -> SafariMissingReply.current(command.biome)
@@ -87,6 +84,16 @@ object SafariLookup {
             if (command.kind == PartyCommandKind.SPARKLING) SafariSparklingReply.captures(command.ign, profile)
             else SafariCaptureReply.party(command.ign, profile)
         }
+    }
+
+    private fun pbReply(command: PartyCommand, localName: String): String {
+        val bests = ConfigManager.personalBests
+        val species = requireNotNull(command.pbName)
+        command.bestCategory?.let { return bests.bestResponse(species, localName, it) }
+        if (!command.trackedPlayer) return bests.response(localName, species, command.duo)
+        val uuid = if (!command.ign.equals(localName, true) && !bests.hasObservedName(command.ign))
+            runCatching { HypixelApi.getPlayerUuid(command.ign) }.getOrNull() else null
+        return bests.trackedResponse(command.ign, species, command.duo, localName, uuid)
     }
 
     fun mutualResult(discoveries: Set<String>, timesaveOnly: Boolean) =

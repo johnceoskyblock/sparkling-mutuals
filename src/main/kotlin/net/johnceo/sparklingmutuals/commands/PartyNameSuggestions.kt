@@ -4,6 +4,7 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.johnceo.sparklingmutuals.party.PartyManager
 import net.johnceo.sparklingmutuals.safari.SafariEntryPresence
+import net.johnceo.sparklingmutuals.safari.SafariRoster
 import net.johnceo.sparklingmutuals.safari.automation.SafariPartyInput
 import net.minecraft.client.Minecraft
 import java.util.concurrent.CompletableFuture
@@ -12,8 +13,11 @@ import java.util.concurrent.CompletableFuture
 object PartyNameSuggestions {
     private val wrapper = Regex("""^/(?:pc|pchat|(?:p|party)\s+chat)\s+""", RegexOption.IGNORE_CASE)
     private val lookup = Regex("""^!(?:${PartyCommand.LOOKUP_NAMES})\s+([A-Za-z0-9_]*)$""", RegexOption.IGNORE_CASE)
+    private val sparkling = Regex("""^!sparklings?\s+(.*)$""", RegexOption.IGNORE_CASE)
+    private val sparklingPlayer = Regex("""^!sparklings?\s+player\s+([A-Za-z0-9_]*)$""", RegexOption.IGNORE_CASE)
     private val boss = Regex("""^!pbs?\s+(?:${PartyCommand.PB_TARGETS})\s+([A-Za-z0-9_]*)$""", RegexOption.IGNORE_CASE)
     private val bossDuo = Regex("""^!pbs?\s+(?:${PartyCommand.PB_BOSSES})\s+""", RegexOption.IGNORE_CASE)
+    private val pbFilter = Regex("""^!pbs?\s+(?:${PartyCommand.PB_TARGETS})\s+(solo|duo|party)\s+([A-Za-z]*)$""", RegexOption.IGNORE_CASE)
 
     private data class NameLookup(val future: CompletableFuture<String?>, val expiresAt: Long)
     private val resolved = java.util.concurrent.ConcurrentHashMap<String, NameLookup>()
@@ -93,8 +97,23 @@ object PartyNameSuggestions {
         val before = input.take(cursor.coerceIn(0, input.length))
         val offset = if (before.startsWith('/')) wrapper.find(before)?.value?.length ?: return null else 0
         val body = before.substring(offset)
-        val match = lookup.matchEntire(body) ?: boss.matchEntire(body) ?: return null
+        pbFilter.matchEntire(body)?.let { match ->
+            val category = match.groupValues[1].lowercase()
+            val isBoss = bossDuo.containsMatchIn(body)
+            if (category == "solo" || category == if (isBoss) "duo" else "party") {
+                return fill(SuggestionsBuilder(before, offset + match.groups[2]!!.range.first), listOf("best"))
+            }
+        }
+        val playerLookup = sparklingPlayer.matchEntire(body)
+        val critterLookup = if (playerLookup == null) sparkling.matchEntire(body) else null
+        val match = playerLookup ?: critterLookup ?: lookup.matchEntire(body) ?: boss.matchEntire(body) ?: return null
         val start = offset + match.groups[1]!!.range.first
-        return fill(SuggestionsBuilder(before, start), if (bossDuo.containsMatchIn(body)) names + "duo" else names)
+        val candidates = when {
+            critterLookup != null -> SafariRoster.all.map { it.name } + names + "player "
+            bossDuo.containsMatchIn(body) -> names + listOf("best", "solo", "duo")
+            boss.matches(body) -> names + listOf("best", "solo", "party")
+            else -> names
+        }
+        return fill(SuggestionsBuilder(before, start), candidates)
     }
 }

@@ -15,6 +15,7 @@ object CommandHelp {
         "!m [biome]",
         "!mutuals",
         "(!missing|!tickets|!captures|!sparkling) [IGN]",
+        "!sparkling <critter> | !sparkling player <IGN>",
         "!since [unique|dye|<critter>]",
         "!profit [session|lifetime|week|day]",
         "!rates | !dye",
@@ -44,6 +45,7 @@ object CommandHelp {
 
     fun partyReply(mode: SafariMode = SafariFullClear.mode) = buildList {
         addAll(party)
+        add("!pb <type> [solo|duo|party] best")
         if (PartyCommand(PartyCommandKind.PB_DOOM).allowed(mode)) add("!pb <doom|wumpa> [IGN] [duo]")
         if (PartyCommand(PartyCommandKind.PB_FOREST).allowed(mode)) add("!pb <forest|cavern|icy|haunted> [IGN [party]]")
         add("!commands")

@@ -344,9 +344,11 @@ object ConfigManager {
     }
 
     fun save() {
-        personalBestConfig.save(personalBests)
+        savePersonalBests()
         saveSettings()
     }
+
+    internal fun savePersonalBests() = personalBestConfig.save(personalBests)
 
     internal fun saveSettings() {
         PersonalBestConfig.write(configPath, settingsProperties(readSavedSettings()), "Sparkling Mutuals configuration")

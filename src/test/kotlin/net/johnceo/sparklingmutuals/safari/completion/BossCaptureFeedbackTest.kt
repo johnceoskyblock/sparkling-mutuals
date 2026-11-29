@@ -19,7 +19,8 @@ class BossCaptureFeedbackTest {
     }
     @Test fun `loot share times use local run origin and persist case insensitive party history`() {
         val bests = SafariPersonalBests(); val run = SafariRun(1000)
-        bests.rememberParty(listOf("JohnFounder", "NeverCaught"))
+        val neverCaught = "2".repeat(32)
+        bests.rememberParty(mapOf("1".repeat(32) to "JohnFounder", neverCaught to "NeverCaught"))
         val first = bests.captureFeedback("LOOT SHARE! You received a Doomspiral Shard from JohnFounder catching a Doomspiral!", run, 61000, "Me")!!
         assertTrue(first.changed)
         assertEquals(BossPbCategory.OBSERVED_SOLO, first.category)
@@ -32,33 +33,33 @@ class BossCaptureFeedbackTest {
         val restored = SafariPersonalBests(); restored.load(saved)
         assertTrue(restored.trackedResponse("JOHNFOUNDER", "Doomspiral").endsWith("1:00.000"))
         assertTrue(restored.trackedResponse("NeverCaught", "Wumpa").contains("Not recorded yet"))
-        assertTrue(saved.stringPropertyNames().any { it.contains("nevercaught") })
+        assertEquals("NeverCaught", saved.getProperty("pb.party.$neverCaught.name"))
     }
     @Test fun `personal feedback shows the best time within the matching category`() {
         val bests = SafariPersonalBests(); val run = SafariRun(0)
         val line = "CAPTURE! You caught a Doomspiral!"
-        assertEquals(BossPbCategory.DUO, bests.captureFeedback(line, run, 1000, "Me")!!.category)
+        assertEquals(BossPbCategory.DUO, bests.captureFeedback(line, run, 31000, "Me")!!.category)
         run.inventoryEvidence(listOf("Soothing Incense" to 4))
-        val solo = bests.captureFeedback(line, run, 2000, "Me")!!
+        val solo = bests.captureFeedback(line, run, 32000, "Me")!!
         assertEquals(BossPbCategory.SOLO, solo.category)
-        assertTrue(solo.notice.endsWith("Solo, new record (PB: 0:02.000)"))
-        val slower = bests.captureFeedback(line, run, 2500, "Me")!!
-        assertTrue(slower.notice.endsWith("Solo (PB: 0:02.000)"))
+        assertTrue(solo.notice.endsWith("Solo, new record (PB: 0:32.000)"))
+        val slower = bests.captureFeedback(line, run, 32500, "Me")!!
+        assertTrue(slower.notice.endsWith("Solo (PB: 0:32.000)"))
         assertFalse(slower.changed)
-        val faster = bests.captureFeedback(line, run, 1500, "Me")!!
-        assertTrue(faster.notice.endsWith("Solo, new record (PB: 0:01.500)"))
+        val faster = bests.captureFeedback(line, run, 31500, "Me")!!
+        assertTrue(faster.notice.endsWith("Solo, new record (PB: 0:31.500)"))
         assertTrue(faster.changed)
-        val tied = bests.captureFeedback(line, run, 1500, "Me")!!
-        assertTrue(tied.notice.endsWith("Solo (PB: 0:01.500)"))
+        val tied = bests.captureFeedback(line, run, 31500, "Me")!!
+        assertTrue(tied.notice.endsWith("Solo (PB: 0:31.500)"))
         assertFalse(tied.changed)
-        assertEquals(1500L, bests.time("Doomspiral")); assertEquals(1000L, bests.time("Doomspiral", duo = true))
+        assertEquals(31500L, bests.time("Doomspiral")); assertEquals(31000L, bests.time("Doomspiral", duo = true))
     }
     @Test fun `invalid capture sources and stale runs never create records or notices`() {
         val bests = SafariPersonalBests(); val run = SafariRun(1000)
         for (line in listOf("Party > Friend: LOOT SHARE! You received a Doomspiral Shard from Friend catching a Doomspiral!", "LOOT SHARE! You received a Doomspiral Shard from Friend catching a Gazer!", "CAPTURE! Friend caught a Wumpa!"))
-            assertNull(bests.captureFeedback(line, run, 2000, "Me"))
+            assertNull(bests.captureFeedback(line, run, 32000, "Me"))
         assertNull(bests.captureFeedback("CAPTURE! You caught a Wumpa!", run, 999, "Me"))
         run.endedAt=2000
-        assertNull(bests.captureFeedback("CAPTURE! You caught a Wumpa!", run, 3000, "Me"))
+        assertNull(bests.captureFeedback("CAPTURE! You caught a Wumpa!", run, 33000, "Me"))
     }
 }

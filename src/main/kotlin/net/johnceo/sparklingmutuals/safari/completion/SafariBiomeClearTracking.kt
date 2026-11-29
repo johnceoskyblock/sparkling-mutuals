@@ -67,7 +67,7 @@ object SafariBiomeClearTracking {
         SafariCompletion.tick(client, run, biome)
         // A scan can prove the last Unique critter absent after its biome's final catch.
         SafariTracking.checkPartyUnique(client, biome)
-        if (biome in run.biomeClears) return
+        if (!run.entry.canTimePersonalBests || biome in run.biomeClears) return
         // A completed entity scan is sufficient; unloaded surrounding chunks must not block a PB.
         val evidence = BiomeClearEvidence(snapshot.scanned,
             snapshot.critters.count { it.biome == biome && !it.mound },

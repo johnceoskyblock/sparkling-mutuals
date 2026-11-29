@@ -122,6 +122,7 @@ class ConfigTest {
             assertEquals("false",defaults.getProperty(key),key)
         assertFalse(defaults.getProperty("leechWhitelist").isBlank())
         ConfigManager.init(dir); ContestConfig.init(dir)
+        assertFalse(ConfigManager.doomspiralLottery)
         assertEquals(0, ConfigManager.safariTicketPreference)
         assertFalse(AppearanceConfig.panels.getValue("progress").borderEnabled)
         val cube = AppearanceConfig.panels.getValue("ubiks_cube")
@@ -146,6 +147,7 @@ class ConfigTest {
         Files.writeString(dir.resolve("sparkling-mutuals.properties"), main)
         Files.writeString(dir.resolve("sparkling-mutuals-contest.properties"), legacyContest)
         ConfigManager.init(dir); ContestConfig.init(dir)
+        assertTrue(ConfigManager.doomspiralLottery, "older configs without a lottery setting retain their previous default")
         assertFalse(ConfigManager.shinyDetection)
         assertEquals(0, ConfigManager.safariTicketPreference)
         assertEquals(.25f, SafariHud.PROGRESS.layout.x)
@@ -264,6 +266,32 @@ class ConfigTest {
         ConfigManager.init(dir)
         assertEquals(50000L, ConfigManager.personalBests.time("Doomspiral", duo = true))
         assertEquals(80000L, ConfigManager.personalBests.time("Wumpa", duo = true))
+    }
+
+    @Test fun `loading existing PBs removes invalid times from disk and keeps both minimums`() {
+        val path = dir.resolve("sparkling-mutuals-pbs.properties")
+        val uuid = "2".repeat(32)
+        Files.writeString(path, """
+            pb.solo.doomspiralMillis=31000
+            pb.doomspiralMillis=30999
+            pb.duo.wumpaMillis=25000
+            pb.unique.forestMillis=10000
+            pb.uniqueParty.cavernMillis=24001
+            pb.icyMillis=1
+            pb.party.friend.name=Friend
+            pb.party.friend.doomspiralMillis=30998
+            pb.party.friend.times.uniqueParty.HauntedMillis=24800
+            pb.party.$uuid.name=Member
+            pb.party.$uuid.times.duo.DoomspiralMillis=30997
+            pb.party.$uuid.times.solo.WumpaMillis=10
+            pb.player.$uuid.solo.doomspiralMillis=30996
+        """.trimIndent())
+
+        ConfigManager.init(dir)
+
+        val saved = java.util.Properties().apply { Files.newInputStream(path).use(::load) }
+        assertEquals(setOf("pb.duo.wumpaMillis", "pb.solo.doomspiralMillis"), saved.stringPropertyNames().filter { it.endsWith("Millis") }.toSet())
+        assertEquals(25000L, ConfigManager.personalBests.time("Wumpa", duo = true))
     }
 
     @Test

@@ -8,7 +8,7 @@ import net.azureaaron.hmapi.network.packet.s2c.HypixelS2CPacket
 import net.azureaaron.hmapi.network.packet.v2.s2c.PartyInfoS2CPacket
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.johnceo.sparklingmutuals.LocalChat
-import net.johnceo.sparklingmutuals.config.ConfigManager
+import net.johnceo.sparklingmutuals.safari.completion.PersonalBestPlayers
 import net.minecraft.client.Minecraft
 
 object PartyManager {
@@ -70,14 +70,9 @@ object PartyManager {
     fun withPartyInfo(onReady: () -> Unit) { if (hasInfo) onReady() else refreshPartyInfo(onReady) }
 
     fun onClientTick(client: Minecraft) {
+        PersonalBestPlayers.tick(client)
         if (client.connection == null) { reset(); return }
         if (client.player == null) return
-        if (hasInfo) {
-            val members = getMembers().toSet()
-            val names = client.connection!!.onlinePlayers.filter { it.profile.id.toString() in members }.map { it.profile.name }
-            if (ConfigManager.personalBests.rememberParty(names))
-                ConfigManager.save()
-        }
         if (requestedAt != 0L && System.currentTimeMillis() - requestedAt > 5000) {
             requestedAt = 0
             refreshAgain = false

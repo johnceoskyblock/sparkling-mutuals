@@ -60,4 +60,16 @@ class SafariUniquePartyPbTest {
         val bests = SafariPersonalBests().apply { selectBiomeType(BiomePbType.FULL_CLEAR) }
         assertEquals("Player's Forest Full Clear PB: Not recorded yet", bests.response("Player", "Forest"))
     }
+
+    @Test fun `a solo clear does not gain a party record from a later loot share`() {
+        val bests = SafariPersonalBests()
+        val run = SafariRun(0)
+        val biome = SafariBiome.ICY
+        catchAll(run, biome) { true }
+        assertNotNull(bests.recordUnique(biome, run, 90_000))
+        assertNull(bests.recordPartyUnique(biome, run, 90_000))
+        run.record(SafariCatch(biome.critters.first(), personal = false))
+        assertNull(bests.recordPartyUnique(biome, run, 91_000))
+        assertNull(bests.partyTime(biome.label))
+    }
 }

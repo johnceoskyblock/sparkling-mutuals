@@ -54,11 +54,11 @@ class ForestNestRuntimeTest {
         run.updateCaptureEvidence(SafariBiome.FOREST, emptySet(), false, true, nestsPunched = 6)
         assertNull(run.completion.announcement(run, SafariBiome.FOREST, SafariMode.FULL_CLEAR, party()))
         assertNull(SafariFullClear.recordClear(run, SafariBiome.FOREST,
-            BiomeClearEvidence(observed = true, nestsChecked = true), SafariPersonalBests(), 1000))
+            BiomeClearEvidence(observed = true, nestsChecked = true), SafariPersonalBests(), 31000))
         caught(run, "Honeybug", 3)
         assertEquals("fd", run.completion.announcement(run, SafariBiome.FOREST, SafariMode.FULL_CLEAR, party()))
         assertNotNull(SafariFullClear.recordClear(run, SafariBiome.FOREST,
-            BiomeClearEvidence(observed = true, nestsChecked = true), SafariPersonalBests(), 1000))
+            BiomeClearEvidence(observed = true, nestsChecked = true), SafariPersonalBests(), 31000))
     }
     @Test fun `unknown sites prevent local completion despite three captures and no visible nests`() {
         val run = forestRun()
