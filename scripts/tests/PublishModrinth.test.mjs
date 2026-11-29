@@ -45,7 +45,7 @@ test('uploads three Standard versions, with separate targets and retry-safe matc
     assert.deepEqual(data.file_parts, ['jar']);
     assert.equal(data.primary_file, 'jar');
     assert.deepEqual(data.dependencies.map(item => item.project_id), ['P7dR8mSH', 'Ha28R6CL']);
-    assert.equal(data.changelog, '# Updates\n\n### All editions\nShared\n\n### Standard\nStandard line');
+    assert.equal(data.changelog, '', 'GitHub release notes must not be copied to Modrinth');
     const jar = body.get('jar');
     assert.equal(jar.name, `sparkling-mutuals-5.1.0+mc${data.game_versions[0]}.jar`);
     const response = { ...data, files: [{ filename: jar.name, hashes: { sha512: createHash('sha512').update(Buffer.from(await jar.arrayBuffer())).digest('hex') } }] };

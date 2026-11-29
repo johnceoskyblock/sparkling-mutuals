@@ -155,8 +155,8 @@ jobs:
         with:
           name: verified-release-assets
           path: incoming
-      - name: Read the published GitHub release notes
-        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,body > "$RUNNER_TEMP/modrinth-release.json"
+      - name: Read the published GitHub release metadata
+        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/modrinth-release.json"
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Publish Standard to Modrinth
