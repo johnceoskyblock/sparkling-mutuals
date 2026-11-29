@@ -85,6 +85,7 @@ object SparklingMutuals : ModInitializer {
 
     private fun registerFeatures() {
         net.johnceo.sparklingmutuals.safari.SafariEntryCooldown.register()
+        net.johnceo.sparklingmutuals.contest.TicketRewardReminder.register()
         PartyManager.init()
         HideyhoQuest.register()
         HideyhoSpotter.register()
