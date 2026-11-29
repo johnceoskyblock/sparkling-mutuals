@@ -92,17 +92,23 @@ internal object HistoryBackfill {
     fun log(reader: BufferedReader, day: LocalDate, source: String, active: Boolean, expectedSelf: String? = null): List<Event> =
         archive(reader, day, source, active).also { checkOwner(it.names, expectedSelf) }.events
 
-    fun archive(reader: BufferedReader, day: LocalDate, source: String, active: Boolean): Archive {
+    fun archive(reader: BufferedReader, day: LocalDate, source: String, active: Boolean, zone: ZoneId = ZoneId.systemDefault()): Archive {
         val result = mutableListOf<Event>()
         val owners = mutableSetOf<String>(); val identities = mutableMapOf<String, MutableSet<String>>()
         val authenticated = mutableSetOf<Pair<String, String>>()
         var date = day; var previous: LocalTime? = null; var first = 0L; var last = 0L
+        var laterOverlap = false
         var realm = Realm.UNKNOWN; var started = false; var stopped = false
         reader.lineSequence().forEachIndexed { index, raw ->
             val time = time(raw) ?: return@forEachIndexed
-            if (previous?.let { time.toSecondOfDay() < it.toSecondOfDay() - 3600 } == true) date = date.plusDays(1)
+            val backwards = previous?.let { it.toSecondOfDay() - time.toSecondOfDay() } ?: 0
+            val transition = zone.rules.getTransition(date.atTime(time))
+            if (transition?.isOverlap == true && backwards > 0 &&
+                backwards >= -transition.duration.seconds / 2) laterOverlap = true
+            else if (backwards > 3600) { date = date.plusDays(1); laterOverlap = false }
             previous = time
-            last = date.atTime(time).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val zoned = date.atTime(time).atZone(zone)
+            last = (if (laterOverlap) zoned.withLaterOffsetAtOverlap() else zoned).toInstant().toEpochMilli()
             if (first == 0L) first = last
             val text = body(raw)
             if (!raw.contains("[CHAT]", ignoreCase = true)) {

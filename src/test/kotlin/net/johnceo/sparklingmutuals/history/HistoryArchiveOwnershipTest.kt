@@ -9,6 +9,21 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class HistoryArchiveOwnershipTest {
+    @Test fun `fall back clock rollover preserves both hours on the same calendar day`() {
+        val log = """
+            [00:59:59] [Render thread/INFO]: Setting user: Local
+            [01:19:59] [Render thread/INFO]: [System] [CHAT] SPARKLING! Friend caught a SPARKLING Litterbug!
+            [01:59:59] [Render thread/INFO]: Waiting
+            [01:00:00] [Render thread/INFO]: Clock rolled back
+            [01:19:59] [Render thread/INFO]: [System] [CHAT] SPARKLING! Friend caught a SPARKLING Litterbug!
+            [01:45:50] [Render thread/INFO]: [System] [CHAT] SPARKLING! Friend caught a SPARKLING Solsnatcher!
+        """.trimIndent()
+        val archive = net.johnceo.sparklingmutuals.history.importing.HistoryBackfill.archive(
+            log.reader().buffered(), java.time.LocalDate.of(2026, 11, 1), "fall-back.log", false,
+            java.time.ZoneId.of("America/New_York"))
+        assertEquals(listOf("2026-11-01T05:19:59Z", "2026-11-01T06:19:59Z", "2026-11-01T06:45:50Z"),
+            archive.events.filter { it.text.startsWith("SPARKLING!") }.map { java.time.Instant.ofEpochMilli(it.at).toString() })
+    }
     @TempDir lateinit var folder: Path
     private val owner = "1".repeat(32)
     private val other = "2".repeat(32)

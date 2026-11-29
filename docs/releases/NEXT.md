@@ -1,5 +1,9 @@
 ## What’s New in 5.0.3
 
+### Re-release fix
+
+- **History imports** now preserve the correct hour across the daylight-saving clock rollback. Reimporting the same dated log announcement repairs older timestamps before deduplication while preserving live catch details.
+
 ### All editions
 
 - **Safari history** now recognizes Main Hypixel subdomains such as `eu.hypixel.net` and `stuck.hypixel.net`. Use **Import logs** in History to recover missing runs, Sparkling catches, and encounter checks, including the totals shown by `!doom`, `!wumpa`, and `!gemzie`. Alpha sessions are excluded.
