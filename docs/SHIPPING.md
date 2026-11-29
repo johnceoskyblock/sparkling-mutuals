@@ -101,7 +101,7 @@ Stable releases only: `X.Y.Z`. Same-version re-releases, beta releases, deleting
 Conflicts, a moved PR head, new local edits during CI, failed checks, existing tags/releases, or unexpected release assets stop the script. Work, commits, branches, and drafts are preserved; it does not reset or delete them. Temporary verification files are retained under your system temp folder.
 
 - **Rebase conflict:** resolve the reported files and use `git rebase --continue`, or return to the pre-rebase commit with `git rebase --abort`.
-- **Checks fail:** use the printed Actions link to inspect logs. Fix the cause or rerun a failed download job in GitHub. Failed checks are never bypassed.
+- **Checks fail:** dependency-resolution failures caused by HTTP 429, 502, 503 or 504 are retried up to twice on the same workflow run, using failed jobs only. Every failed root job must have matching dependency-download logs; unavailable logs, compiler/test failures and publication failures stop shipping. All checks must pass after a retry. Use the printed Actions link to inspect other failures; failed checks are never bypassed.
 - **Stopped after pushing:** the PR and branch may already exist. Inspect them before rerunning.
 - **Stopped during release:** the tag or draft may already exist. Finish that release manually from the printed workflow link; rerunning release mode deliberately refuses the same version. It does not automatically resume a partially published release.
 - **Local master advanced while CI ran:** rebase onto the new `origin/master`, push, and rerun checks before merging.
