@@ -129,3 +129,6 @@ Send at most one unused starting-item party reminder batch per run after a local
 ## Current-run per-critter completion sharing
 
 Fresh per-species proof from the independent Mutuals completion channel supplements Unique, Sparkling and Full Clear presentation, including biome completion when all mode requirements and shared supply gates pass. A teammate's qualified render check can satisfy the Sparkling predicate; a generic sighting cannot bypass source or boss-catch requirements. Current local contradictions win. This evidence is separate from local-only report, capture, PB and history-split predicates. See [the protocol and lifetime](docs/PARTY_SYNC.md#per-critter-mode-progress-mutuals-extension).
+
+
+All editions: Honeybug Always On controls both the live critter and remaining nest markers. It bypasses mode-need and biome-clear suppression for nest helpers, while individual local punches/shared resolved sites still remove markers. It does not change catches, nest counters, biome completion, reports or PBs. Existing style/group/master ESP switches remain authoritative; Standard retains loaded-block and local-visibility checks.

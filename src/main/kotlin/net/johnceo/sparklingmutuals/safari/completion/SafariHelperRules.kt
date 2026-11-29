@@ -42,8 +42,10 @@ object SafariHelperRules {
         if (!BiomeObjectiveConfig.allowsEsp("Honeybug", mode, run) ||
             run?.sharedCritterComplete("Honeybug", if (mode == SafariMode.UNIQUE && BiomeObjectiveConfig.needs("Honeybug", party, mode)) SafariMode.SPARKLING else mode) == true)
             false else run?.nestCounterNeeded(mode, party) ?: (mode != SafariMode.SPARKLING || party.needs("Honeybug"))
+    fun alwaysOnHoneybugNests() = SafariEspConfig.alwaysOn("Honeybug")
     fun showNests(mode: SafariMode, run: SafariRun?, party: PartySparklingState) =
-        if (run != null && sourceAfterClear("Honeybug", mode, run, party)) needsPostClearCheck("Honeybug", run, party)
+        if (alwaysOnHoneybugNests()) true
+        else if (run != null && sourceAfterClear("Honeybug", mode, run, party)) needsPostClearCheck("Honeybug", run, party)
         else showNestCounter(mode, run, party)
     fun showKnownNestMarkers(mode: SafariMode, ordinarilyNeeded: Boolean, localRemaining: Boolean, standard: Boolean) =
         ordinarilyNeeded || !standard && mode == SafariMode.FULL_CLEAR && localRemaining

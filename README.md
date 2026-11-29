@@ -59,6 +59,7 @@ The features below are available in **Standard**, the default edition of Sparkli
 
 - `/sm` opens settings, `/sm gui` moves and resizes HUDs, and `/sm help` lists commands.
 - `/unique`, `/fc`, and `/sparkle` choose the run mode. `/hotspot` toggles biome assignments.
+- `/ticket [IGN]` shows Basic, Economy, Premium, First-Class and total Safari tickets for the active profile. Omit the name to check yourself.
 - `/sparkling [IGN|party]` looks up sparkling collections and capture counts. `/captures` shows captures during your current run.
 - `/sm history`, `/sm bests`, `/sm sparklings`, `/sm stats`, and `/sm profits` open history tabs. `/newsession` starts a new profit session.
 

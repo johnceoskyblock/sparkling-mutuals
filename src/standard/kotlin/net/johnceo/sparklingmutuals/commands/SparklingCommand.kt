@@ -122,6 +122,7 @@ object SparklingCommand {
                 }
                 dispatcher.register(command)
             }
+            dispatcher.register(TicketCommand.command())
             dispatcher.register(ClientCommands.literal("captures").executes { open { CatchCountScreen() } })
             dispatcher.register(ClientCommands.literal("unique").executes { mode(it.source, SafariMode.UNIQUE) })
             dispatcher.register(ClientCommands.literal("sparkle").executes { mode(it.source, SafariMode.SPARKLING) })
