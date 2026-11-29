@@ -16,8 +16,10 @@ internal class PersonalBestConfig(private val main: Path) {
             SafariPersonalBests().apply { load(properties); save(out) }
         }
         val merged = normalized(legacy)
+        var current: Properties? = null
         for (source in listOf(previousPath, path).filter { Files.exists(it) }) {
             val saved = Properties().apply { Files.newInputStream(source).use(::load) }
+            if (source == path) current = saved
             normalized(saved).forEach { key, value ->
                 val old = merged.getProperty(key.toString())?.toLongOrNull()
                 val current = value.toString().toLongOrNull()
@@ -27,7 +29,7 @@ internal class PersonalBestConfig(private val main: Path) {
         }
         bests.load(merged)
         val keys = legacy.stringPropertyNames().filter { it.startsWith("pb.") }
-        if (keys.isNotEmpty() || Files.exists(previousPath)) {
+        if (keys.isNotEmpty() || Files.exists(previousPath) || current != null && current != merged) {
             save(bests)
             keys.forEach(legacy::remove)
             if (keys.isNotEmpty()) write(main, legacy, "Sparkling Mutuals configuration")

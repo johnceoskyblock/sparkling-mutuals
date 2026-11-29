@@ -10,7 +10,9 @@ import net.johnceo.sparklingmutuals.safari.SafariAssist
 import net.johnceo.sparklingmutuals.safari.SafariBiome
 import net.johnceo.sparklingmutuals.safari.SafariMode
 import net.johnceo.sparklingmutuals.safari.SafariRoster
+import net.johnceo.sparklingmutuals.safari.completion.PbBestCategory
 import net.johnceo.sparklingmutuals.safari.completion.SafariFullClear
+import net.johnceo.sparklingmutuals.safari.completion.SafariPersonalBests
 
 data class PartyChat(val sender: String, val body: String) {
     companion object {
@@ -22,13 +24,16 @@ data class PartyChat(val sender: String, val body: String) {
     }
 }
 
-enum class PartyCommandKind { MUTUALS, MISSING, TICKETS, CAPTURES, SPARKLING, DYE, PROFIT, RATES, DOOM_CHECKS, WUMPA_CHECKS, GEMZIE_CHECKS, HELP, PB_DOOM, PB_WUMPA, PB_FOREST, PB_HAUNTED, PB_ICY, PB_CAVERN, MISSING_RUN, SINCE_SPARKLING, SINCE_UNIQUE, SINCE_DYE }
+enum class PartyCommandKind { MUTUALS, MISSING, TICKETS, CAPTURES, SPARKLING, SPARKLING_CRITTER, DYE, PROFIT, RATES, DOOM_CHECKS, WUMPA_CHECKS, GEMZIE_CHECKS, HELP, PB_DOOM, PB_WUMPA, PB_FOREST, PB_HAUNTED, PB_ICY, PB_CAVERN, MISSING_RUN, SINCE_SPARKLING, SINCE_UNIQUE, SINCE_DYE }
 
 data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val duo: Boolean = false, val trackedPlayer: Boolean = false,
-    val biome: SafariBiome? = null, val sinceCritter: String? = null, val profitPeriod: SafariProfitPeriod = SafariProfitPeriod.SESSION) {
+    val biome: SafariBiome? = null, val sinceCritter: String? = null, val profitPeriod: SafariProfitPeriod = SafariProfitPeriod.SESSION,
+    val sparklingCritter: String? = null, val bestCategory: PbBestCategory? = null) {
+    val bestPb get() = bestCategory != null
     val isSince get() = kind == PartyCommandKind.SINCE_SPARKLING || kind == PartyCommandKind.SINCE_UNIQUE || kind == PartyCommandKind.SINCE_DYE
-    internal val requiresHistoryAccount get() = encounter != null || kind == PartyCommandKind.DYE || kind == PartyCommandKind.SINCE_DYE
-    val personalResult get() = isSince || encounter != null || kind == PartyCommandKind.DYE || kind == PartyCommandKind.PROFIT || kind == PartyCommandKind.RATES
+    internal val requiresHistoryAccount get() = encounter != null || kind == PartyCommandKind.DYE ||
+        kind == PartyCommandKind.SINCE_DYE || kind == PartyCommandKind.SPARKLING_CRITTER
+    val personalResult get() = isSince || kind == PartyCommandKind.PROFIT || kind == PartyCommandKind.RATES || requiresHistoryAccount
     internal val encounter get() = when (kind) {
         PartyCommandKind.DOOM_CHECKS -> SafariEncounter.DOOMSPIRAL
         PartyCommandKind.WUMPA_CHECKS -> SafariEncounter.WUMPA
@@ -36,6 +41,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         else -> null
     }
     internal fun encounterResult() = encounter?.let { "$ign has checked ${SafariEncounterHistory.count(it)} ${it.label}s!" }
+    internal fun sparklingCritterResult() = SafariSparklingReply.critterCount(ign, requireNotNull(sparklingCritter))
     val requiresApiKey get() = kind in listOf(PartyCommandKind.MUTUALS, PartyCommandKind.MISSING, PartyCommandKind.TICKETS, PartyCommandKind.CAPTURES, PartyCommandKind.SPARKLING)
     val pbName get() = when (kind) {
         PartyCommandKind.PB_DOOM -> "Doomspiral"
@@ -47,7 +53,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         else -> null
     }
     fun allowed(mode: SafariMode = SafariFullClear.mode) = when {
-        pbName == null -> true
+        pbName == null || bestPb -> true
         kind == PartyCommandKind.PB_DOOM || kind == PartyCommandKind.PB_WUMPA -> mode != SafariMode.FULL_CLEAR
         else -> mode != SafariMode.SPARKLING
     }
@@ -62,7 +68,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         PartyCommandKind.MISSING -> "Missing Timesave Shinies for $ign: "
         PartyCommandKind.TICKETS -> "Safari Tickets for $ign: "
         PartyCommandKind.CAPTURES -> "Safari Captures for $ign: "
-        PartyCommandKind.SPARKLING -> "$ign: "
+        PartyCommandKind.SPARKLING, PartyCommandKind.SPARKLING_CRITTER -> "$ign: "
         PartyCommandKind.DYE -> "$ign: Emerald Dyes: "
         PartyCommandKind.SINCE_SPARKLING, PartyCommandKind.SINCE_UNIQUE, PartyCommandKind.SINCE_DYE, PartyCommandKind.PROFIT, PartyCommandKind.RATES,
         PartyCommandKind.DOOM_CHECKS, PartyCommandKind.WUMPA_CHECKS, PartyCommandKind.GEMZIE_CHECKS -> ""
@@ -76,6 +82,11 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
     fun dyeResult(amount: Int): String = "Emerald Dyes: $amount"
 
     fun matchesResponse(body: String): Boolean {
+        if (bestCategory != null) {
+            val prefix = SafariPersonalBests.bestPrefix(requireNotNull(pbName), bestCategory)
+            return Regex("${Regex.escape(prefix)}(?:Not recorded yet|[A-Za-z0-9_]{1,16} at \\d+:\\d{2}\\.\\d{3} \\((?:Solo|Duo|Unique Run|Party Unique Run|Full Clear)\\))",
+                RegexOption.IGNORE_CASE).matches(body)
+        }
         return when (kind) {
             PartyCommandKind.MISSING, PartyCommandKind.MUTUALS -> {
                 val prefixes = if (kind == PartyCommandKind.MISSING)
@@ -98,6 +109,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
             ).matches(body)
             PartyCommandKind.CAPTURES -> SafariCaptureReply.matches(ign, body)
             PartyCommandKind.SPARKLING -> SafariSparklingReply.matchesCaptures(ign, body)
+            PartyCommandKind.SPARKLING_CRITTER -> SafariSparklingReply.matchesCritterCount(ign, sparklingCritter.orEmpty(), body)
             PartyCommandKind.RATES -> SafariSparklingReply.matchesRates(body)
             PartyCommandKind.DOOM_CHECKS, PartyCommandKind.WUMPA_CHECKS, PartyCommandKind.GEMZIE_CHECKS ->
                 Regex("^${Regex.escape(ign)} has checked \\d+ ${encounter!!.label}'?s!$", RegexOption.IGNORE_CASE).matches(body)
@@ -117,7 +129,8 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         PartyCommandKind.MISSING -> "!missing $ign"
         PartyCommandKind.TICKETS -> "!tickets $ign"
         PartyCommandKind.CAPTURES -> "!captures $ign"
-        PartyCommandKind.SPARKLING -> "!sparkling $ign"
+        PartyCommandKind.SPARKLING -> if (namedCritter(ign) != null) "!sparkling player $ign" else "!sparkling $ign"
+        PartyCommandKind.SPARKLING_CRITTER -> "!sparkling $sparklingCritter"
         PartyCommandKind.RATES -> "!rates"
         PartyCommandKind.DOOM_CHECKS -> "!doom"
         PartyCommandKind.WUMPA_CHECKS -> "!wumpa"
@@ -129,9 +142,21 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         PartyCommandKind.SINCE_DYE -> "!since dye"
         PartyCommandKind.HELP -> "!commands"
         PartyCommandKind.MISSING_RUN -> if (biome == null) "!m" else "!m ${biome.label.lowercase()}"
-        PartyCommandKind.PB_DOOM -> "!pb doom${if (trackedPlayer) " $ign${if (duo) " duo" else ""}" else if (duo) " duo" else ""}"
-        PartyCommandKind.PB_WUMPA -> "!pb wumpa${if (trackedPlayer) " $ign${if (duo) " duo" else ""}" else if (duo) " duo" else ""}"
-        else -> "!pb ${pbName!!.lowercase()}${if (trackedPlayer) " $ign${if (duo) " party" else ""}" else ""}"
+        PartyCommandKind.PB_DOOM, PartyCommandKind.PB_WUMPA -> {
+            val target = if (kind == PartyCommandKind.PB_DOOM) "doom" else "wumpa"
+            val player = if (trackedPlayer) " $ign" else ""
+            "!pb $target${bestArguments ?: "$player${if (duo) " duo" else ""}"}"
+        }
+        else -> "!pb ${pbName!!.lowercase()}${bestArguments ?: if (trackedPlayer) " $ign${if (duo) " party" else ""}" else ""}"
+    }
+
+    // Keep request IDs for the existing best variants stable across client versions.
+    private val bestArguments get() = when (bestCategory) {
+        PbBestCategory.ALL -> " best"
+        PbBestCategory.SOLO -> " solo best"
+        PbBestCategory.DUO -> " best duo"
+        PbBestCategory.PARTY -> " best party"
+        null -> null
     }
 
     companion object {
@@ -141,14 +166,17 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         internal const val LOOKUP_NAMES = "missing|tickets?|captures?|sparklings?"
         internal const val PB_BOSSES = "doom(?:spiral)?|wumpa"
         internal const val PB_TARGETS = "$PB_BOSSES|forest|haunted|icy|cavern"
-        private val bossLookup = Regex("""^!pbs? ($PB_TARGETS)(?: ([A-Za-z0-9_]{1,16}))?(?: (duo|party))?$""", RegexOption.IGNORE_CASE)
+        private val pbLookup = Regex("""^!pbs? ($PB_TARGETS)(?: (?:(solo|duo|party) best|([A-Za-z0-9_]{1,16})(?: (solo|duo|party))?))?$""", RegexOption.IGNORE_CASE)
         private val lookup = Regex("""^!($LOOKUP_NAMES)(?: ([A-Za-z0-9_]{1,16}))?$""", RegexOption.IGNORE_CASE)
+        private val sparklingCount = Regex("""^!sparklings? (.+)$""", RegexOption.IGNORE_CASE)
+        private val sparklingPlayer = Regex("""^!sparklings? player ([A-Za-z0-9_]{1,16})$""", RegexOption.IGNORE_CASE)
         private val since = Regex("""^!since(?:\s+(.+))?$""", RegexOption.IGNORE_CASE)
         private val profit = Regex("""^!profits?(?: (session|lifetime|week|day))?$""", RegexOption.IGNORE_CASE)
         private val spaces = Regex("""\s+""")
         private val sparklingCheck = Regex("""!sparkle (.+) (on|off)""")
-        private val sinceAliases = mapOf("doom" to "Doomspiral", "goat" to "Billygoat",
+        private val critterAliases = mapOf("doom" to "Doomspiral", "goat" to "Billygoat",
             "shrimp" to "Mantis Shrimp", "nozzle" to "Nozzlenose", "squid" to "Shuddersquid")
+        private fun namedCritter(name: String) = SafariRoster.named(critterAliases[name.lowercase(Locale.ROOT)] ?: name)
         private val missingRun = Regex("""^!m(?:\s+(\S+))?$""", RegexOption.IGNORE_CASE)
         internal fun requestedMode(body: String): SafariMode? = when (normalize(body).lowercase(Locale.ROOT)) {
             "!unique", "!uniques", "!unique mode" -> SafariMode.UNIQUE
@@ -192,8 +220,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
                         "unique", "uniques" -> PartyCommand(PartyCommandKind.SINCE_UNIQUE)
                         "dye", "dyes", "emerald dye", "emerald dyes" -> PartyCommand(PartyCommandKind.SINCE_DYE)
                         else -> {
-                            val normalized = sinceAliases[argument] ?: argument
-                            val critter = SafariRoster.all.firstOrNull { it.name.equals(normalized, true) } ?: return null
+                            val critter = namedCritter(argument) ?: return null
                             PartyCommand(PartyCommandKind.SINCE_SPARKLING, sinceCritter = critter.name)
                         }
                     }
@@ -201,18 +228,31 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
                     val word = match.groupValues[1]
                     if (word.isEmpty()) PartyCommand(PartyCommandKind.MISSING_RUN)
                     else PartyCommand(PartyCommandKind.MISSING_RUN, biome = SafariMissingReply.biome(word) ?: return null)
+                } ?: sparklingPlayer.matchEntire(body)?.let { PartyCommand(PartyCommandKind.SPARKLING, it.groupValues[1]) }
+                ?: sparklingCount.matchEntire(body)?.let { match ->
+                    namedCritter(match.groupValues[1])?.let { PartyCommand(PartyCommandKind.SPARKLING_CRITTER, sparklingCritter = it.name) }
                 } ?: run {
-                    val boss = bossLookup.matchEntire(body)
-                    if (boss != null) {
-                        val target = boss.groupValues[1].lowercase(Locale.ROOT)
-                        val name = boss.groupValues[2]
-                        val localDuo = boss.groupValues[3].isEmpty() && name.equals("duo", true) && target.matches(Regex(PB_BOSSES))
+                    val pb = pbLookup.matchEntire(body)
+                    if (pb != null) {
+                        val (rawTarget, leadingCategory, name, modifier) = pb.destructured
+                        val target = rawTarget.lowercase(Locale.ROOT)
+                        val isBoss = target in setOf("doom", "doomspiral", "wumpa")
+                        val assisted = if (isBoss) "duo" else "party"
+                        val best = leadingCategory.isNotEmpty() || name.equals("best", true)
+                        val category = if (best) when (leadingCategory.ifEmpty { modifier }.lowercase(Locale.ROOT)) {
+                            "" -> PbBestCategory.ALL
+                            "solo" -> PbBestCategory.SOLO
+                            assisted -> if (isBoss) PbBestCategory.DUO else PbBestCategory.PARTY
+                            else -> return null
+                        } else null
+                        if (!best && modifier.isNotEmpty() && !modifier.equals(assisted, true)) return null
+                        val localDuo = modifier.isEmpty() && name.equals("duo", true) && isBoss
                         PartyCommand(when (target) {
                         "doom", "doomspiral" -> PartyCommandKind.PB_DOOM; "wumpa" -> PartyCommandKind.PB_WUMPA
                         "forest" -> PartyCommandKind.PB_FOREST; "haunted" -> PartyCommandKind.PB_HAUNTED
                         "icy" -> PartyCommandKind.PB_ICY; else -> PartyCommandKind.PB_CAVERN
-                        }, if (localDuo) "" else name, duo = localDuo || boss.groupValues[3].isNotEmpty(),
-                            trackedPlayer = name.isNotEmpty() && !localDuo)
+                        }, if (localDuo || best) "" else name, duo = !best && (localDuo || modifier.isNotEmpty()),
+                            trackedPlayer = name.isNotEmpty() && !localDuo && !best, bestCategory = category)
                     } else {
                         val match = lookup.matchEntire(body) ?: return null
                         val kind = when (match.groupValues[1].lowercase()) {

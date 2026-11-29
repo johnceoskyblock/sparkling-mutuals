@@ -1,6 +1,7 @@
 package net.johnceo.sparklingmutuals.commands
 
 import net.johnceo.sparklingmutuals.config.BiomeObjectiveConfig
+import net.johnceo.sparklingmutuals.history.SparklingEntry
 import net.johnceo.sparklingmutuals.safari.SafariMode
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -54,6 +55,43 @@ class PartyCommandTest {
             assertEquals(base.token, actual.token, alias)
         }
         assertEquals(true, HotspotToggle.requested("!hotspots ON"))
+    }
+
+    @Test fun `sparkling species lookups use personal history and let every responder publish`() {
+        val request = PartyCommand.fromChat("Party > Friend: !sparklings Mantis   Shrimp")!!
+        val reply = request.command.forResponder("ModUser")
+        assertEquals(PartyCommandKind.SPARKLING_CRITTER, reply.kind)
+        assertEquals("Mantis Shrimp", reply.sparklingCritter)
+        assertEquals("ModUser", reply.ign)
+        assertEquals(request.token, PartyCommand.fromChat("Party > Friend: !sparkling shrimp")!!.token)
+        assertFalse(reply.requiresApiKey)
+        assertTrue(reply.requiresHistoryAccount)
+        assertTrue(reply.personalResult)
+        assertTrue(CommandHelp.partyReply().contains("!sparkling <critter>"))
+
+        val catches = listOf(SparklingEntry(1, "FormerIGN", "Mantis Shrimp", personal = true),
+            SparklingEntry(2, "moduser", "mantis shrimp"),
+            SparklingEntry(3, "Teammate", "Mantis Shrimp", personal = false),
+            SparklingEntry(4, "ModUser", "Wumpa", personal = true))
+        val body = SafariSparklingReply.critterCount("ModUser", "Mantis Shrimp", catches)
+        assertEquals("ModUser has caught 2 Mantis Shrimps", body)
+        assertEquals("ModUser has caught 1 Wumpa", SafariSparklingReply.critterCount("ModUser", "Wumpa", catches))
+        assertEquals("ModUser has caught 0 Macaws", SafariSparklingReply.critterCount("ModUser", "Macaw", catches))
+        assertTrue(reply.matchesResponse(body))
+        assertFalse(reply.matchesResponse("Teammate has caught 2 Mantis Shrimps"))
+
+        val history = PartyResponseHistory()
+        history.record("Teammate has caught 2 Mantis Shrimps", members[1])
+        assertFalse(history.alreadyAnswered(reply, body, 0, members))
+    }
+
+    @Test fun `an explicit player lookup can disambiguate an IGN matching a species name`() {
+        val critter = PartyCommand.fromChat("Party > Friend: !sparkling Wumpa")!!
+        val player = PartyCommand.fromChat("Party > Friend: !sparkling player Wumpa")!!
+        assertEquals(PartyCommandKind.SPARKLING, player.command.kind)
+        assertEquals("Wumpa", player.command.forResponder("ModUser").ign)
+        assertNotEquals(critter.token, player.token)
+        assertEquals(player.token, PartyCommand.fromChat("Party > Friend: !sparklings PLAYER Wumpa")!!.token)
     }
 
     @Test fun `mode switches accept spacing and keep sparkling lookup separate`() {

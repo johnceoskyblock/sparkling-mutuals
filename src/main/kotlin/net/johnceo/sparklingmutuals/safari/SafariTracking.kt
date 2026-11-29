@@ -53,11 +53,13 @@ object SafariTracking {
         ClientReceiveMessageEvents.GAME_CANCELED.register { message, overlay ->
             if (!overlay) Minecraft.getInstance().execute {
                 val client = Minecraft.getInstance()
-                if (SafariAssist.inSafari && client.level != null && client.player != null) {
+                val player = client.player
+                if (client.level != null && player != null) {
                     syncWorld(client)
                     val now = System.currentTimeMillis()
-                    SafariMessages.lines(message.string).forEach {
-                        if (!moundChat(it, client, now)) captureAttemptChat(it)
+                    SafariMessages.lines(message.string).forEach { text ->
+                        ledger.warpChat(text, player.name.string, now)
+                        if (SafariAssist.inSafari && !moundChat(text, client, now)) captureAttemptChat(text)
                     }
                 }
             }
@@ -96,6 +98,7 @@ object SafariTracking {
         net.johnceo.sparklingmutuals.history.HistoryServerPolicy.allows(client)
         val text = SafariRules.strip(raw)
         val now = System.currentTimeMillis()
+        ledger.warpChat(text, client.player!!.name.string, now)
         if (TicketCounter.isTicket(text)) {
             val current = ledger.current
             if (SafariIsland.onIsland && current != null) current.entry.admission = text
@@ -156,7 +159,8 @@ object SafariTracking {
         net.johnceo.sparklingmutuals.hud.SafariBanners.caught(catch.critter.name)
         checkPartyUnique(client, catch.critter.biome, now)
         SafariEsp.caught(catch.critter.name, catch.personal)
-        ConfigManager.personalBests.captureFeedback(text, ledger.current!!, now, client.player!!.name.string)?.let { feedback ->
+        val pbRun = ledger.pbRun ?: return
+        ConfigManager.personalBests.captureFeedback(text, pbRun, now, client.player!!.name.string)?.let { feedback ->
             if (feedback.changed) ConfigManager.save()
             if (ConfigManager.showBossPbChat(feedback.species, feedback.category))
                 client.player?.sendSystemMessage(LocalChat.component(feedback.notice))
@@ -212,7 +216,9 @@ object SafariTracking {
         }
     }
     fun finish() {
-        ledger.leave(System.currentTimeMillis())
+        ledger.disconnect(System.currentTimeMillis())
+        pendingTicket = null
+        pendingAdmission = null
         resetEncounters()
     }
     fun render(graphics: GuiGraphicsExtractor) {
@@ -242,7 +248,7 @@ object SafariTracking {
     }
     /** Party Unique PBs are checked after catches and after scans (absence evidence), see recordPartyUnique. */
     fun checkPartyUnique(client: Minecraft, biome: SafariBiome, now: Long = System.currentTimeMillis()) {
-        val run = ledger.current ?: return
+        val run = ledger.pbRun ?: return
         ConfigManager.personalBests.recordUnique(biome, run, now)?.let { notice ->
             ConfigManager.save()
             if (ConfigManager.uniquePbChat) client.player?.sendSystemMessage(LocalChat.component(notice))

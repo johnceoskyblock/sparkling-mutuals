@@ -25,6 +25,8 @@ Copy all logs from your old Safari runs into the current Minecraft instance’s 
 
 In **Sparklings**, **Open Critterdex** opens a dedicated screen for biome progress, rarity, and catch counts. A critter's name and rarity marker use its rarity color once its catch count meets the selected tier. Below that threshold, the entire row is gray. In **Profit**, **New session** starts the same session as `/newsession` and selects **Current** in the Session timeframe.
 
+Use `!sparkling <critter>` in party chat to ask each mod user with **Respond to party commands** enabled for their recorded personal catches of that Sparkling. For example, `!sparkling doom` can return `Player has caught 3 Doomspirals`. The command uses the active player's saved history, including imported logs. Species names with spaces, existing `!since` critter shortcuts, and `!sparklings` also work. Use `!sparkling player <IGN>` for a profile lookup when the IGN matches a species name or shortcut.
+
 ## Implemented behavior
 
 ### Live history and UI

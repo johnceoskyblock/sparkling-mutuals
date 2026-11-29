@@ -22,6 +22,9 @@ class SafariEntryEvidence {
     var hotspot: SafariBiome? = null
         private set
     val admitted get() = admission != null || hotspot != null
+    var warpedIn = false
+        internal set
+    internal val canTimePersonalBests get() = admitted && !warpedIn
 
     fun chat(text: String) {
         val item = Regex("^HEAD START! You started with a (.+)!$").matchEntire(text)?.groupValues?.get(1)

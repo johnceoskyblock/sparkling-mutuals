@@ -153,4 +153,33 @@ class SafariSessionTest {
         assertEquals(2, run.count("Honeybug"))
         assertEquals(1, run.progress(SafariBiome.FOREST.critters, false))
     }
+
+    @Test fun `a summoned Safari arrival cannot set records even after paying for a ticket`() {
+        val ledger = SafariLedger()
+        fun chat(line: String, at: Long) {
+            SafariMessages.lines(line).forEach { ledger.warpChat(it, "_cj", at) }
+        }
+        chat("-----------------------------\\nParty Leader, §6[MVP++] oJakey, summoned you to their server.\\n-----------------------------", 1000)
+        ledger.worldChanged(1900)
+        chat("ᛜ §a_cj joined the Critter Safari.", 2000)
+        ledger.update(SafariLocation.INSIDE, null, 2200)
+        val run = ledger.current!!
+        run.entry.admission = "[NPC] Safari Manager: Looks good to me. Have fun out there!"
+        run.entry.chat("HOTSPOT! Your Hunting Hotspot is the Haunted Biome!")
+        val catch = "LOOT SHARE! You received a Doomspiral Shard from Friend catching a Doomspiral!"
+        run.record(SafariCatch.parse(catch)!!)
+        val bests = SafariPersonalBests()
+        ledger.pbRun?.let { bests.captureFeedback(catch, it, 40000, "_cj") }
+        assertNull(ledger.pbRun)
+        assertEquals(1, run.count("Doomspiral"))
+        assertTrue(bests.trackedResponse("Friend", "Doomspiral").endsWith("Not recorded yet"))
+
+        ledger.worldChanged(50000)
+        ledger.arrive(51000)
+        assertNull(ledger.pbRun, "an unconfirmed visit cannot time PBs")
+        chat("Party > Friend: Party Leader, oJakey, summoned you to their server.", 51001)
+        chat("ᛜ _cj joined the Critter Safari.", 51002)
+        ledger.current!!.entry.admission = "[NPC] Safari Manager: I already saw your ticket, so you're free to go."
+        assertNotNull(bests.captureFeedback(catch, ledger.pbRun!!, 82000, "_cj"))
+    }
 }

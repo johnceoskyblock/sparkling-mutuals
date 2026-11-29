@@ -75,7 +75,7 @@ A confirmed shared Doomspiral capture clears the cue. Disabling it, leaving Safa
 
 ## Lottery cabinet
 
-**Safari → Helpers → Gambling → Doomspiral Gambling** shows a blocky teal slot-machine cabinet with a decorative lever, three vertically scrolling Doomspiral/cross reels and chasing cyan lights. The player who lights the last candle gets the longer animation starting one second after the final-incense message. Other players within 15 blocks of the ritual get the shorter animation on the public “Something stirs” message. Both end on the same countdown.
+**Safari → Helpers → Gambling → Doomspiral Gambling** is off by default on fresh installs. Turning it on shows a blocky teal slot-machine cabinet with a decorative lever, three vertically scrolling Doomspiral/cross reels and chasing cyan lights. The player who lights the last candle gets the longer animation starting one second after the final-incense message. Other players within 15 blocks of the ritual get the shorter animation on the public “Something stirs” message. Both end on the same countdown.
 
 The stirs message starts a 98-server-tick countdown. The reels normally settle with 25 ticks left and display **Regular Doomspiral** in teal or **Sparkling Doomspiral** in gold. Standard reveals the result once the name is visible during that window. Its reels keep spinning until then, and the overlay still ends on schedule. A Sparkling result plays the gold cabinet celebration, followed by the Sparkling alert and its sound after the cabinet closes. The lottery also defers nearby chimes during the animation. Server lag stretches the server clock.
 

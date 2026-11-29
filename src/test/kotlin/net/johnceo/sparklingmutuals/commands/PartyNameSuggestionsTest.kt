@@ -31,6 +31,10 @@ class PartyNameSuggestionsTest {
         val empty = PartyNameSuggestions.chat("!missing ", 9, names)!!.join().list.map { it.text }
         assertEquals(listOf("Alice", "Bob", "JohnCEO", "JohnFounder"), empty)
         assertTrue(PartyNameSuggestions.chat("!pb doom d", 10, names)!!.join().list.any { it.text == "duo" })
+        for (input in listOf("/pc !pb doom duo b", "!pb cavern party ", "!pb wumpa solo b")) {
+            val best = PartyNameSuggestions.chat(input, input.length, names)!!.join().list.single()
+            assertEquals(input.substringBeforeLast(' ') + " best", best.apply(input))
+        }
         for (input in listOf("hello jo", "/msg Alice jo", "/p invite jo", "!m fo", "!since sp", "!dt jo", "!missing Alice extra"))
             assertNull(PartyNameSuggestions.chat(input, input.length, names), input)
     }
@@ -47,5 +51,14 @@ class PartyNameSuggestionsTest {
             }, 0)
         assertTrue("Lcom/mojang/brigadier/CommandDispatcher;getCompletionSuggestions(Lcom/mojang/brigadier/ParseResults;I)Ljava/util/concurrent/CompletableFuture;" in targets)
         assertTrue("Lnet/minecraft/commands/SharedSuggestionProvider;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;" in targets)
+    }
+
+    @Test fun `sparkling party commands suggest multi word critters and disambiguated player names`() {
+        val critterInput = "/pc !sparkling Mantis S"
+        val critter = PartyNameSuggestions.chat(critterInput, critterInput.length, names)!!.join().list.single()
+        assertEquals("/pc !sparkling Mantis Shrimp", critter.apply(critterInput))
+        val playerInput = "!sparkling player w"
+        val player = PartyNameSuggestions.chat(playerInput, playerInput.length, names + "Wumpa")!!.join().list.single()
+        assertEquals("!sparkling player Wumpa", player.apply(playerInput))
     }
 }
