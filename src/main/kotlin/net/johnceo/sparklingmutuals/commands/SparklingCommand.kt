@@ -72,6 +72,7 @@ object SparklingCommand {
             dispatcher.register(
                 historyShortcuts
                     .executes { openSettings() }
+                    .then(ClientCommands.literal("partyfinder").executes { net.johnceo.sparklingmutuals.partyfinder.PartyFinderScreen.open(); 1 })
                     .then(ClientCommands.literal("config").executes { openSettings() })
                     .then(ClientCommands.literal("objectives").executes {
                         openSettings(net.johnceo.sparklingmutuals.config.HudConfigLinks.target(

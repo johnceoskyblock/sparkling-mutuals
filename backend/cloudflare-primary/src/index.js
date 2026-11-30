@@ -13,8 +13,9 @@ import { constantTime, hmac, verifyToken } from "./crypto.js";
 import { PartyCoordination } from "./party-coordination.js";
 import { SyncRoom, canonicalLobbyId } from "./sync-room.js";
 import { diagnostic, failureReason, routeName } from "./diagnostics.js";
+import { PartyFinder } from "./finder.js";
 
-export { AuthNonce, SyncRoom, PartyCoordination };
+export { AuthNonce, SyncRoom, PartyCoordination, PartyFinder };
 
 export {SyncAdmission} from "./sync-admission.js";
 
@@ -49,6 +50,12 @@ async function dispatch(request, env, trace) {
           message:'Update your mod to use party sync'},426,{'x-safari-sync-update-required':'true'});
       }
       await ingressLimit(request, env);
+      // Finder has its own verified identity and storage, independent of Safari run sync.
+      if (url.pathname.startsWith('/v1/party-finder/')) {
+        trace.stage = 'party-finder';
+        if (env.FINDER_ENABLED !== 'true') return jsonResponse({error:'finder_not_deployed'},503);
+        return env.FINDER.get(env.FINDER.idFromName('finder-v1')).fetch(request);
+      }
       if (request.method === "GET" && url.pathname === "/v1/health") {
         return jsonResponse({
           schema: SCHEMA_VERSION,

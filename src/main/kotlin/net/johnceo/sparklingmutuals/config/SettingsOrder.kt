@@ -7,7 +7,7 @@ internal object SettingsOrder {
         "Modes" to listOf("unique", "fullClear", "sparkling", "sparklingChecks"),
         "Unique" to listOf("profitable", "hideCritters", "hideDrops"),
         "Sparkling" to listOf("allScannable", "profitable", "hideCritters", "hideDrops"),
-        "Party" to listOf("hotspotPreferences", "biomeReports", "startingItems", "downtime", "enabled", "pbChat"),
+        "Party" to listOf("partyFinder", "showJoinCards", "hotspotPreferences", "biomeReports", "startingItems", "downtime", "enabled", "pbChat"),
         "Miria" to listOf("enabled", "ticketMode", "announceTicket", "ticketMessage", "autoContestDowntime", "honeyHives"),
         "History" to listOf("open", "instaSell", "importLogs", "ownerUuid", "achievements", "sound", "toParty"),
         "Warp" to listOf("description", "enabled", "mode", "duo", "reparty", "delay", "reset",

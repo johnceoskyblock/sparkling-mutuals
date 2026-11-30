@@ -18,3 +18,11 @@ Deployment alone does not move existing clients. Published SM5.0.4 still uses Se
 New primary rooms and fairness history start fresh; no active-state migration is supplied. Preserve client preferences and resubmit them normally. Keep the backup as a genuinely independent service; do not redirect its routing or completion-only paths to this Worker. Finder remains separate and unshipped. A UUID-claim sync session does not prove Minecraft account ownership for Finder listings.
 
 Rollback before cutover requires no client change: keep the prior primary running and leave this new service isolated. Do not delete migrations, rotate existing keys or change the backup database. No GitHub publication, player installation or external message is part of this staged deployment.
+
+## Approved Finder addition
+
+The local configuration now appends the separate `party-finder-v1` migration and `FINDER` class while preserving all four sync namespaces and `sync-primary-v1`. The user approved enablement on30November2026. `FINDER_ENABLED` is true and the separately provisioned `FINDER_TOKEN_SECRET` is live. No existing sync secrets were rotated. Version9176f085-7646-40c9-95a4-9bd2f0881636 supersedes2976bea2 and passed six hosted Finder checks plus nine hosted sync checks. Positive proof and actual gameplay remain unverified. No values belong in source.
+
+Finder challenge/state/mutation/events routes live under `/v1/party-finder/`. The feature gate executes after shared ingress protection and before legacy UUID-session validation; Finder does its own verified Minecraft-session authentication. The client sends its Minecraft access token only to Mojang, never to this Worker. Listing/seat state is in the Finder namespace; sync rooms are not used for parties that do not exist yet.
+
+Run `npm test` (sync tests plus six Finder model tests), `npm run test:runtime` (unchanged sync runtime) and `npm run test:finder` (twelve isolated Finder integration tests). The Finder test fixture substitutes proof verification only in its test class and exposes a socket-observation route only to the emulated fixture. Production exports never import it. Real proof and two-account Hypixel behavior still require gameplay verification.

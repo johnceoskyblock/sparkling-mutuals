@@ -4,7 +4,27 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { standardFiles, uploadStandardRelease } from '../PublishModrinth.mjs';
+import { standardFiles, standardReleaseNotes, uploadStandardRelease } from '../PublishModrinth.mjs';
+
+test('Standard notes preserve shared content and Full Clear while excluding Full-only sections', () => {
+  const notes = standardReleaseNotes('# Update\n\nBeta preview.\n### All editions\nShared feature\n### Full and Full No Auto Update\nAutomation only\n#### Nested settings\nHidden\n### Standard\nVisible highlights\n### Full Clear improvements\nShared mode fix\n## Downloads\nFull installation table');
+  assert.ok(notes.includes('Beta preview.') && notes.includes('Shared feature'));
+  assert.ok(notes.includes('Visible highlights') && notes.includes('Shared mode fix'));
+  assert.ok(!notes.includes('Automation only') && !notes.includes('Nested settings'));
+  assert.ok(!notes.includes('Full installation table') && !notes.includes('## Downloads'));
+});
+
+test('Standard notes respect heading ancestry and fenced code', () => {
+  const notes = standardReleaseNotes('## v1\n### FULL ONLY\nHidden\n```md\n### Standard\nStill hidden\n```\n### Shared\n```md\n### Full\nKeep this example\n```\n### Updater\nHidden updater\n#### Shared\nStill hidden\n### Standard edition\nKept');
+  assert.ok(!notes.includes('Still hidden') && !notes.includes('Hidden updater'));
+  assert.ok(notes.includes('Keep this example') && notes.includes('Kept'));
+});
+
+test('missing or entirely Full-only changelogs fail closed', () => {
+  for (const body of [undefined, '', '## Version\n### Full\nHidden']) {
+    assert.throws(() => standardReleaseNotes(body), /Standard release notes/);
+  }
+});
 
 async function fixture(t, version = '5.1.0') {
   const directory = await mkdtemp(join(tmpdir(), 'sm-modrinth-test-'));
@@ -45,7 +65,9 @@ test('uploads three Standard versions, with separate targets and retry-safe matc
     assert.deepEqual(data.file_parts, ['jar']);
     assert.equal(data.primary_file, 'jar');
     assert.deepEqual(data.dependencies.map(item => item.project_id), ['P7dR8mSH', 'Ha28R6CL']);
-    assert.equal(data.changelog, '', 'GitHub release notes must not be copied to Modrinth');
+    assert.ok(data.changelog.includes('Shared') && data.changelog.includes('Standard line'));
+    assert.ok(!data.changelog.includes('Full line') && !data.changelog.includes('Hidden too'));
+    assert.ok(!data.changelog.includes('## Downloads'));
     const jar = body.get('jar');
     assert.equal(jar.name, `sparkling-mutuals-5.1.0+mc${data.game_versions[0]}.jar`);
     const response = { ...data, files: [{ filename: jar.name, hashes: { sha512: createHash('sha512').update(Buffer.from(await jar.arrayBuffer())).digest('hex') } }] };
@@ -62,9 +84,18 @@ test('uploads three Standard versions, with separate targets and retry-safe matc
   versions.pop();
   await publish();
   assert.equal(versions.length, 3);
+  const savedNotes = versions[0].changelog;
+  versions[0].changelog = '';
+  await assert.rejects(publish, /conflicts/);
+  versions[0].changelog = savedNotes;
   versions[0].files[0].hashes.sha512 = 'wrong';
   await assert.rejects(publish, /conflicts/);
   assert.equal(versions.length, 3);
+});
+
+test('missing Standard notes stop publication before any Modrinth request', async t => {
+  const {directory, tag} = await fixture(t);
+  await assert.rejects(uploadStandardRelease({directory,tag,release:{tagName:tag,isDraft:false,isPrerelease:false},token:'fake',request(){assert.fail('contacted Modrinth without notes')}}), /Standard release notes/);
 });
 
 test('validates the release, secret and ZIP artifact hash before any request', async t => {

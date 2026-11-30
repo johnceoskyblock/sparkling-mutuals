@@ -6,13 +6,15 @@
   "workers_dev": true,
   "vars": {
     "ROOM_LOCAL_COORDINATION": "true",
-    "SYNC_MIN_PROTOCOL": "3"
+    "SYNC_MIN_PROTOCOL": "3",
+    "FINDER_ENABLED": "true"
   },
   "secrets": {
     "required": [
       "AUTH_TOKEN_SECRET",
       "IDENTITY_HMAC_SECRET",
-      "ROOM_HMAC_SECRET"
+      "ROOM_HMAC_SECRET",
+      "FINDER_TOKEN_SECRET"
     ]
   },
   "durable_objects": {
@@ -32,6 +34,10 @@
       {
         "name": "SYNC_ADMISSION",
         "class_name": "SyncAdmission"
+      },
+      {
+        "class_name": "PartyFinder",
+        "name": "FINDER"
       }
     ]
   },
@@ -44,6 +50,12 @@
         "SyncRoom",
         "SyncAdmission"
       ]
+    },
+    {
+      "new_sqlite_classes": [
+        "PartyFinder"
+      ],
+      "tag": "party-finder-v1"
     }
   ],
   "ratelimits": [

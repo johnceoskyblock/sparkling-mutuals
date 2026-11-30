@@ -39,6 +39,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
           npm run test:runtime
+          npm run test:finder
   build-logic:
     runs-on: ubuntu-24.04
     steps:
@@ -162,7 +163,7 @@ jobs:
           name: verified-release-assets
           path: incoming
       - name: Read the published GitHub release metadata
-        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease > "$RUNNER_TEMP/modrinth-release.json"
+        run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,body > "$RUNNER_TEMP/modrinth-release.json"
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Publish Standard to Modrinth

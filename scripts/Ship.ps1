@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-Commit local changes, rebase, push a PR, and merge after CI. Optionally publish a new stable release.
+Commit local changes, rebase, push a PR, and merge after CI. Optionally publish a new stable or beta release.
 .EXAMPLE
 ./scripts/Ship.ps1 -Message 'Fix Safari highlights' -WhatIf
 .EXAMPLE
@@ -12,7 +12,7 @@ Commit local changes, rebase, push a PR, and merge after CI. Optionally publish 
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)][ValidateNotNullOrEmpty()][string]$Message,
-    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')][string]$Version,
+    [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.(0|[1-9][0-9]*))?$')][string]$Version,
     [string]$NotesFile,
     [string]$ReleaseTitle,
     [ValidateRange(1,180)][int]$TimeoutMinutes = 45,
@@ -27,6 +27,8 @@ $repository = 'johnceoskyblock/sparkling-mutuals'
 $api = "repos/$repository"
 $temporary = $null
 $notes = $null
+$isBeta = $Version -match '-beta\.[0-9]+$'
+$stableBeforeBeta = $null
 # Resolve an explicitly supplied notes path relative to the caller, before changing directories.
 if ($NotesFile) {
     $notes = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $NotesFile).Path)
@@ -76,6 +78,10 @@ try {
         if ($existing.Count) { throw "Release $tag already exists, including drafts. Review it manually; this script never re-releases." }
         # Compare against remote master too, so stale local metadata cannot cause a downgrade.
         $null = Set-ShipVersion (Invoke-ShipNative git @('show','origin/master:gradle.properties')) $Version
+        if ($isBeta) {
+            $stableBeforeBeta = Invoke-ShipJson @('api','--hostname','github.com',"$api/releases/latest")
+            if ($stableBeforeBeta.draft -or $stableBeforeBeta.prerelease) { throw 'Expected an existing latest stable release before publishing a beta.' }
+        }
     }
     if ($branch -eq 'master') {
         $branch = 'codex/ship-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,6)
@@ -143,15 +149,15 @@ try {
         Assert-ShipTagUnused $tag
         $payload = Join-Path $temporary 'release.json'
         $title = if ($ReleaseTitle) { $ReleaseTitle } else { $tag }
-        @{tag_name=$tag; target_commitish=$merged; name=$title; body=$notes; draft=$true; prerelease=$false} |
+        @{tag_name=$tag; target_commitish=$merged; name=$title; body=$notes; draft=$true; prerelease=$isBeta; make_latest=$(if ($isBeta) {'false'} else {'true'})} |
             ConvertTo-Json | Set-Content -LiteralPath $payload -Encoding utf8NoBOM
         $draft = Invoke-ShipJson @('api','--hostname','github.com',"$api/releases",'--method','POST','--input',$payload)
-        if (!$draft.draft -or $draft.tag_name -ne $tag) { throw 'Expected a same-tag draft release.' }
+        if (!$draft.draft -or $draft.tag_name -ne $tag -or [bool]$draft.prerelease -ne $isBeta) { throw 'Expected a same-tag draft release with matching prerelease classification.' }
         Invoke-ShipNative git @('tag',$tag,$merged) | Out-Host
         Invoke-ShipNative git @('push','origin',"refs/tags/$tag") | Out-Host
         Wait-ShipWorkflow 'release.yml' $merged $tag 'push' | Out-Host
         $release = Invoke-ShipJson @('api','--hostname','github.com',"$api/releases/tags/$tag")
-        if ($release.draft -or $release.prerelease -or $release.id -ne $draft.id) { throw 'Release identity/publication differs from the staged draft. Review it manually.' }
+        if ($release.draft -or [bool]$release.prerelease -ne $isBeta -or $release.id -ne $draft.id) { throw 'Release identity/publication differs from the staged draft. Review it manually.' }
         Assert-ShipAssets $release.assets $Version $layout
         foreach ($asset in $release.assets) {
             $destination = Join-Path $temporary $asset.name
@@ -170,9 +176,13 @@ try {
             Invoke-ShipNative gh @('release','edit',$tag,'-R',"github.com/$repository",'--title',$title,'--notes-file',$notesSnapshot) | Out-Host
         }
         # GitHub may briefly serve pre-edit metadata. Retry reads, never publication or uploads.
-        $release = Wait-ShipReleaseMetadata $tag $draft.id $title $notes
+        $release = Wait-ShipReleaseMetadata $tag $draft.id $title $notes -Prerelease $isBeta
         $latest = Invoke-ShipJson @('api','--hostname','github.com',"$api/releases/latest")
-        if ($latest.id -ne $release.id) { throw 'This release is not the latest stable release. Review it manually.' }
+        if ($isBeta) {
+            if ($latest.id -ne $stableBeforeBeta.id -or $latest.tag_name -cne $stableBeforeBeta.tag_name -or $latest.draft -or $latest.prerelease) {
+                throw 'The latest stable changed during beta publication. Review it manually; do not rerun release mode.'
+            }
+        } elseif ($latest.id -ne $release.id) { throw 'This release is not the latest stable release. Review it manually.' }
         $remoteTag = Invoke-ShipNative git @('ls-remote','--tags','origin',"refs/tags/$tag")
         if (($remoteTag -split '\s+')[0] -ne $merged) { throw 'The release tag moved during publication.' }
         Write-Host "Release: $($release.html_url)"

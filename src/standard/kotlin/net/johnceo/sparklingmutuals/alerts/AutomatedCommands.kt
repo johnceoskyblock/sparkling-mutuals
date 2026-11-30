@@ -21,20 +21,26 @@ object AutomatedCommands {
     internal fun allowed(command: String): Boolean = command.none { it == '\n' || it == '\r' } &&
         (command == "p list" || command == "profileid" || command.startsWith("pc "))
 
-    private data class Pending(val connection: ClientPacketListener,val command: String,val expires: Long,val run: Any?)
+    private data class Pending(val connection: ClientPacketListener,val command: String,val expires: Long,val run: Any?,val finder: Boolean=false,val guard: ()->Boolean={true},val sent: ()->Unit={},val dropped: ()->Unit={})
     private val queue=CommandSpacing<Pending>()
     fun send(connection: ClientPacketListener,command: String) {
         queue.add(Pending(connection,command,System.nanoTime()/1_000_000+5000,SafariTracking.ledger.current))
         tick(Minecraft.getInstance())
+    }
+    /** Narrow opt-in exception: only active finder requests may invite or accept. */
+    fun sendFinder(connection: ClientPacketListener, command: String, guard: ()->Boolean, dropped: ()->Unit={}, sent: ()->Unit) {
+        require(Regex("p (?:invite|accept) [A-Za-z0-9_]{1,16}").matches(command))
+        queue.add(Pending(connection,command,System.nanoTime()/1_000_000+5000,SafariTracking.ledger.current,true,guard,sent,dropped))
     }
     fun tick(client: Minecraft) {
         if(client.connection==null) { reset();return }
         val now=System.nanoTime()/1_000_000
         val pending=queue.next(now) ?: return
         // Only informational queries and party chat survive in the legit edition.
-        val allowed = allowed(pending.command)
+        val allowed = if(pending.finder) client.player!=null && pending.guard() else allowed(pending.command)
         if(allowed && client.connection===pending.connection && now<=pending.expires && SafariTracking.ledger.current===pending.run)
-            pending.connection.sendCommand(pending.command)
+            { pending.connection.sendCommand(pending.command);pending.sent() }
+        else pending.dropped()
     }
     fun reset()=queue.clear()
 }

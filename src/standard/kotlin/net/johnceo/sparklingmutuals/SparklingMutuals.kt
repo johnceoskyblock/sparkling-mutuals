@@ -66,6 +66,7 @@ object SparklingMutuals : ModInitializer {
         PartyCommands.register()
         ApiKeyCommand.register()
         SparklingCommand.register()
+        net.johnceo.sparklingmutuals.partyfinder.PartyFinder.register()
         SparklingLookup.register()
         net.johnceo.sparklingmutuals.safari.DoomspiralThrowTimer.register()
     }
@@ -131,6 +132,7 @@ object SparklingMutuals : ModInitializer {
         net.johnceo.sparklingmutuals.hud.SafariBanners.tick(client)
         JoinWelcome.tick(client)
         PartyManager.onClientTick(client)
+        net.johnceo.sparklingmutuals.partyfinder.PartyFinder.tick(client)
         PartyCommands.onClientTick(client)
         ContestTracker.onClientTick(client)
         HoneyHives.tick(client)
@@ -180,6 +182,7 @@ object SparklingMutuals : ModInitializer {
         PhantomleafSolver.reset()
         PartyCommands.reset()
         PartyManager.reset()
+        net.johnceo.sparklingmutuals.partyfinder.PartyFinder.reset()
         SafariSparklingMode.reset()
         net.johnceo.sparklingmutuals.hud.HotspotAssignmentAlert.reset()
         SafariAssist.reset()

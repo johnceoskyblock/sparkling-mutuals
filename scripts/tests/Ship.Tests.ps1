@@ -41,7 +41,8 @@ function New-Fixture {
     } finally { Pop-Location }
     $global:ShipMock = @{ Work=$work; Bare=$bare; Initial=$head; Calls=0; Merges=0; FailBuild=$false;
         Merged=$null; Release=$null; ReleaseTag=$null; BadAssets=$false; DirtyDuringBuild=$false;
-        StaleMetadataReads=0; MetadataReads=0; StaleTagMetadataReads=0; TagReads=0; TagReleaseOverride=$null; Editions=$false; Manifest=$null; BadManifest=$false }
+        StaleMetadataReads=0; MetadataReads=0; StaleTagMetadataReads=0; TagReads=0; TagReleaseOverride=$null; Editions=$false; Manifest=$null; BadManifest=$false;
+        StableRelease=@{id=9;tag_name='v4.3.9';draft=$false;prerelease=$false}; DraftPayload=$null; BetaPromoted=$false; PublishedPrereleaseOverride=$null }
     return $work
 }
 
@@ -87,6 +88,7 @@ function global:gh {
         if ($route -match '/releases$' -and $a -contains 'POST') {
             $inputIndex = [array]::IndexOf($a,'--input') + 1
             $r = Get-Content -LiteralPath $a[$inputIndex] -Raw | ConvertFrom-Json
+            $s.DraftPayload = $r
             $s.ReleaseTag = $r.tag_name
             $version = $r.tag_name.Substring(1)
             $baseUrl = "https://github.com/johnceoskyblock/sparkling-mutuals/releases/download/$($r.tag_name)"
@@ -115,9 +117,10 @@ function global:gh {
                     browser_download_url="$baseUrl/build-manifest.json"}
             }
             if ($s.BadAssets) { $assets = @($assets[0],$assets[1]) }
-            $s.Release = @{id=10;draft=$false;prerelease=$false;body=$r.body;name=$r.name;tag_name=$r.tag_name;
+            $publishedKind = if ($null -eq $s.PublishedPrereleaseOverride) { [bool]$r.prerelease } else { [bool]$s.PublishedPrereleaseOverride }
+            $s.Release = @{id=10;draft=$false;prerelease=$publishedKind;body=$r.body;name=$r.name;tag_name=$r.tag_name;
                 html_url="https://github.com/example/test/releases/tag/$($r.tag_name)";assets=$assets}
-            return @{id=10;draft=$true;tag_name=$r.tag_name} | ConvertTo-Json -Compress
+            return @{id=10;draft=$true;prerelease=[bool]$r.prerelease;tag_name=$r.tag_name} | ConvertTo-Json -Compress
         }
         if ($route -match '/releases/10$') {
             $s.MetadataReads++
@@ -140,7 +143,10 @@ function global:gh {
             }
             return $s.Release | ConvertTo-Json -Depth 8 -Compress
         }
-        if ($route -match '/releases/latest$') { return $s.Release | ConvertTo-Json -Depth 8 -Compress }
+        if ($route -match '/releases/latest$') {
+            if (!$s.Release -or ($s.Release.prerelease -and !$s.BetaPromoted)) { return $s.StableRelease | ConvertTo-Json -Compress }
+            return $s.Release | ConvertTo-Json -Depth 8 -Compress
+        }
     }
     throw "Unexpected mock gh command: $($a -join ' ')"
 }
@@ -157,6 +163,24 @@ try {
         Expect-Failure { Set-ShipVersion 'mod_version=4.3.9' '4.3.9' } 'must be newer'
         Expect-Failure { Set-ShipVersion 'mod_version=4.3.9' '4.2.9' } 'must be newer'
         Assert ((Set-ShipVersion 'mod_version=4.4.0-beta.1' '4.4.0') -eq 'mod_version=4.4.0') 'Beta promotion failed'
+    }
+    Test 'Beta versions progress numerically and never downgrade a stable release' {
+        Assert ((Set-ShipVersion 'mod_version=4.3.9' '4.3.10-beta.1') -eq 'mod_version=4.3.10-beta.1') 'First beta rejected'
+        Assert ((Set-ShipVersion 'mod_version=4.3.10-beta.2' '4.3.10-beta.10') -eq 'mod_version=4.3.10-beta.10') 'Numeric beta ordering failed'
+        foreach ($pair in @(@('4.3.10','4.3.10-beta.1'),@('4.3.10-beta.2','4.3.10-beta.2'),@('4.3.10-beta.10','4.3.10-beta.2'),@('4.3.10','4.3.9-beta.9'))) {
+            Expect-Failure { Set-ShipVersion "mod_version=$($pair[0])" $pair[1] } 'must be newer'
+        }
+        foreach ($invalid in @('4.3.10-alpha.1','4.3.10-beta.01','04.3.10','4.3.10-beta.-1')) {
+            Expect-Failure { Set-ShipVersion 'mod_version=4.3.9' $invalid } 'Expected stable or beta'
+        }
+    }
+    Test 'Metadata verification requires the intended beta classification' {
+        $null = New-Fixture
+        $api = 'repos/johnceoskyblock/sparkling-mutuals'
+        $global:ShipMock.Release = @{id=10;tag_name='v4.3.10-beta.1';name='Beta';draft=$false;prerelease=$true;body='Notes'}
+        $release = Wait-ShipReleaseMetadata 'v4.3.10-beta.1' 10 'Beta' 'Notes' -DelaySeconds 0 -Prerelease $true
+        Assert ($release.prerelease) 'Beta metadata rejected'
+        Expect-Failure { Wait-ShipReleaseMetadata 'v4.3.10-beta.1' 10 'Beta' 'Notes' -DelaySeconds 0 } 'identity/publication changed'
     }
     Test 'GitHub JSON preserves Unicode under CMD encoding and restores encoding on errors' {
         $previousEncoding = [Console]::OutputEncoding
@@ -330,6 +354,29 @@ try {
         Add-Content -LiteralPath (Join-Path $work 'gradle.properties') -Value 'release_artifact_layout=editions'
         $notes = Join-Path $fixtures 'notes.txt'
         Expect-Failure { & $ship -RepositoryPath $work -Message 'Bad manifest' -Version 4.3.10 -NotesFile $notes } 'public manifest disagrees'
+    }
+    Test 'Beta release verifies all nine assets without changing latest stable' {
+        $work = New-Fixture
+        $global:ShipMock.Editions = $true
+        Add-Content -LiteralPath (Join-Path $work 'gradle.properties') -Value 'release_artifact_layout=editions'
+        $notes = Join-Path $fixtures 'beta-notes.txt'
+        [IO.File]::WriteAllText($notes,'Experimental Finder; live backend deployment pending.')
+        & $ship -RepositoryPath $work -Message 'Beta fixture' -Version '4.3.10-beta.1' -NotesFile $notes
+        Assert ($global:ShipMock.DraftPayload.prerelease -and $global:ShipMock.DraftPayload.make_latest -ceq 'false') 'Beta draft could replace stable'
+        Assert ($global:ShipMock.Release.prerelease -and $global:ShipMock.Release.assets.Count -eq 10) 'Beta assets/classification not verified'
+        Assert ((Invoke-ShipNative git @('--git-dir',$global:ShipMock.Bare,'rev-parse','v4.3.10-beta.1')) -eq $global:ShipMock.Merged) 'Beta tagged an unmerged commit'
+    }
+    Test 'Beta release rejects a published stable classification' {
+        $work = New-Fixture
+        $global:ShipMock.PublishedPrereleaseOverride = $false
+        $notes = Join-Path $fixtures 'beta-notes.txt'
+        Expect-Failure { & $ship -RepositoryPath $work -Message 'Bad beta fixture' -Version '4.3.10-beta.1' -NotesFile $notes } 'identity/publication differs'
+    }
+    Test 'Beta release refuses an accidental latest stable promotion' {
+        $work = New-Fixture
+        $global:ShipMock.BetaPromoted = $true
+        $notes = Join-Path $fixtures 'beta-notes.txt'
+        Expect-Failure { & $ship -RepositoryPath $work -Message 'Promoted beta fixture' -Version '4.3.10-beta.1' -NotesFile $notes } 'latest stable changed'
     }
     & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Ship.Retry.Tests.ps1')
     if ($LASTEXITCODE -ne 0) { throw 'Workflow retry regression tests failed.' }
