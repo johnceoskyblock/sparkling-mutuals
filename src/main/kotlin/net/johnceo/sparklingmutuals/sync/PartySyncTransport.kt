@@ -19,8 +19,8 @@ internal fun queuedCompletionAge(serverAge: Long, queuedNanos: Long): Long {
 
 /** One asynchronous socket. Network callbacks enqueue bounded data; only tick mutates game state. */
 internal class PartySyncTransport(
-    private var authEndpoint: URI=URI.create("https://api-dev.serkosea.dev/v1/auth/uuid/session"),
-    private var syncEndpoint: URI=URI.create("wss://api-dev.serkosea.dev/v1/sync")
+    private var authEndpoint: URI=URI.create("https://sm-safari-sync-primary.ethan-desnousse.workers.dev/v1/auth/uuid/session"),
+    private var syncEndpoint: URI=URI.create("wss://sm-safari-sync-primary.ethan-desnousse.workers.dev/v1/sync")
 ) {
     private val primaryAuth=authEndpoint
     private val primarySync=syncEndpoint

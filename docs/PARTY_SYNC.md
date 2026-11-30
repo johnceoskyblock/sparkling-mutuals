@@ -105,3 +105,8 @@ Reference: user-supplied Party Sync v3 Roster and Visit Reference.zip, PARTY_SYN
 ## Strictly idle backup while primary is active
 
 The mod sends no backup authentication, routing registration/check/leave, or separate completion traffic while the primary is usable. It waits for thirty continuous seconds of primary unavailability before contacting the backup routing service. Recovery invalidates pending backup decisions and prevents a delayed response from switching a recovered client. Once a backup visit is actually adopted, its existing renewal/routing continuity remains active; the client does not simultaneously keep a primary socket active for that visit. An old primary lacking negotiated completion support gets no separate backup completion connection. Existing users need this client update; deploying the Worker alone does not remove old-client traffic.
+
+
+## Pending primary migration
+
+A separate SM primary is staged; the local transport change is not yet published. Released5.0.4 remains on the service above. See [cutover coordination](PRIMARY_SYNC_CUTOVER.md) before moving clients or retiring the previous primary.

@@ -1,0 +1,100 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sm-safari-sync-primary",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-03",
+  "workers_dev": true,
+  "vars": {
+    "ROOM_LOCAL_COORDINATION": "true",
+    "SYNC_MIN_PROTOCOL": "3"
+  },
+  "secrets": {
+    "required": [
+      "AUTH_TOKEN_SECRET",
+      "IDENTITY_HMAC_SECRET",
+      "ROOM_HMAC_SECRET"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PARTY_COORDINATION",
+        "class_name": "PartyCoordination"
+      },
+      {
+        "name": "AUTH_NONCE",
+        "class_name": "AuthNonce"
+      },
+      {
+        "name": "SYNC_ROOM",
+        "class_name": "SyncRoom"
+      },
+      {
+        "name": "SYNC_ADMISSION",
+        "class_name": "SyncAdmission"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "sync-primary-v1",
+      "new_sqlite_classes": [
+        "PartyCoordination",
+        "AuthNonce",
+        "SyncRoom",
+        "SyncAdmission"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "INGRESS_RATE_LIMIT",
+      "namespace_id": "63011001",
+      "simple": {
+        "limit": 120,
+        "period": 60
+      }
+    },
+    {
+      "name": "SERVICE_RATE_LIMIT",
+      "namespace_id": "63011002",
+      "simple": {
+        "limit": 1200,
+        "period": 60
+      }
+    },
+    {
+      "name": "CLIENT_RATE_LIMIT",
+      "namespace_id": "63011003",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_RATE_LIMIT",
+      "namespace_id": "63011004",
+      "simple": {
+        "limit": 60,
+        "period": 60
+      }
+    },
+    {
+      "name": "AUTH_ACCOUNT_RATE_LIMIT",
+      "namespace_id": "63011005",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false
+    }
+  },
+  "account_id": "a8ec12f817222d18ae5aded467ff1098"
+}

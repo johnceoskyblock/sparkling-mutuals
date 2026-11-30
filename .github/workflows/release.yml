@@ -33,6 +33,12 @@ jobs:
       - name: Test Modrinth publication
         working-directory: .
         run: node --test scripts/tests/PublishModrinth.test.mjs
+      - name: Test independent primary sync backend
+        working-directory: backend/cloudflare-primary
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run test:runtime
   build-logic:
     runs-on: ubuntu-24.04
     steps:
