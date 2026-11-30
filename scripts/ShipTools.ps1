@@ -24,14 +24,15 @@ function Test-ShipNotes([string]$Actual,[string]$Expected) {
 function Wait-ShipReleaseMetadata(
     [string]$Tag,[long]$ReleaseId,[string]$Title,[string]$Notes,
     [ValidateRange(1,10)][int]$Attempts = 5,
-    [ValidateRange(0,30)][int]$DelaySeconds = 2
+    [ValidateRange(0,30)][int]$DelaySeconds = 2,
+    [bool]$Prerelease = $false
 ) {
     for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
         # GitHub's ID and tag endpoints can briefly serve different cached representations.
         # Accept either only after checking the exact release identity and intended metadata.
         foreach ($route in @("$api/releases/$ReleaseId", "$api/releases/tags/$Tag")) {
             $current = Invoke-ShipJson @('api','--hostname','github.com',$route,'--header','Cache-Control: no-cache')
-            if ($current.id -ne $ReleaseId -or $current.tag_name -cne $Tag -or $current.draft -or $current.prerelease) {
+            if ($current.id -ne $ReleaseId -or $current.tag_name -cne $Tag -or $current.draft -or [bool]$current.prerelease -ne $Prerelease) {
                 throw 'Release identity/publication changed during metadata verification. Review it manually.'
             }
             if ($current.name -ceq $Title -and (Test-ShipNotes $current.body $Notes)) { return $current }
@@ -47,9 +48,17 @@ function Get-ShipVersion([string]$Properties) {
 }
 function Set-ShipVersion([string]$Properties,[string]$Requested) {
     $current = Get-ShipVersion $Properties
-    $base = ($current -split '-')[0]
-    if ($base -notmatch '^\d+\.\d+\.\d+$' -or [version]$Requested -lt [version]$base -or
-        ([version]$Requested -eq [version]$base -and $current -notmatch '-beta\.\d+$')) {
+    $pattern = '^(?<base>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-beta\.(?<beta>0|[1-9][0-9]*))?$'
+    $old = [regex]::Match($current,$pattern)
+    $next = [regex]::Match($Requested,$pattern)
+    if (!$old.Success -or !$next.Success) { throw 'Expected stable or beta version: X.Y.Z or X.Y.Z-beta.N.' }
+    $comparison = ([version]$next.Groups['base'].Value).CompareTo([version]$old.Groups['base'].Value)
+    $newer = $comparison -gt 0
+    if ($comparison -eq 0 -and $old.Groups['beta'].Success) {
+        $newer = !$next.Groups['beta'].Success -or
+            [bigint]$next.Groups['beta'].Value -gt [bigint]$old.Groups['beta'].Value
+    }
+    if (!$newer) {
         throw "Release version $Requested must be newer than $current. Same-version re-releases are manual."
     }
     return [regex]::Replace($Properties,'(?m)^mod_version=[^\r\n]+',"mod_version=$Requested")

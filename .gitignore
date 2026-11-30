@@ -2,6 +2,7 @@
 
 .gradle/
 .kotlin/
+.wrangler/
 build/
 out/
 classes/

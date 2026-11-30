@@ -1,0 +1,13 @@
+{
+  "name": "safari-party-sync-primary",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:runtime": "node test/runtime.mjs",
+    "test:finder": "node test/finder-runtime.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.152.0"
+  }
+}

@@ -50,12 +50,17 @@ object SparklingLookup {
     private fun tell(text: String) { Minecraft.getInstance().player?.sendSystemMessage(LocalChat.component(text)) }
     private fun failure(error: Throwable) = (error as? ApiFailure)?.message ?: "Lookup failed. Try again."
 
-    private fun card(name: String) {
+    internal fun partyFinderCard(name: String, uuid: String, stillAllowed: () -> Boolean) = card(name, stillAllowed, announce = false, uuid = uuid)
+
+    private fun card(name: String, stillAllowed: () -> Boolean = { true }, announce: Boolean = true, uuid: String? = null) {
         val client = Minecraft.getInstance()
-        tell("[SM] Looking up $name...")
+        val connection = client.connection
+        val account = client.player?.uuid
+        if (announce) tell("[SM] Looking up $name...")
         executor.submit {
-            val result = runCatching { HypixelApi.getSafariProfile(HypixelApi.getPlayerUuid(name)) }
+            val result = runCatching { HypixelApi.getSafariProfile(uuid ?: HypixelApi.getPlayerUuid(name)) }
             client.execute {
+                if (client.connection !== connection || client.player?.uuid != account || !stillAllowed()) return@execute
                 result.onFailure { tell("[SM] ${failure(it)}") }.onSuccess { show(name, it) }
             }
         }

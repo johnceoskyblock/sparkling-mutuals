@@ -35,6 +35,40 @@ export async function standardFiles(directory, tag) {
   }));
 }
 
+/** Keep shared/Standard Markdown; omit edition-only branches and installation tables. */
+export function standardReleaseNotes(body) {
+  if (typeof body !== 'string' || !body.trim()) throw new Error('Standard release notes are required before publishing.');
+  const excluded = new Set(['full','full edition','full editions','full only','full and full no auto update','full no auto update',
+    'full no auto update edition','updater','updater only','auto updater','auto update',
+    'downloads','installation','downloads and installation','installation and downloads']);
+  const stack = [], output = [];
+  let fence = null;
+  for (const line of body.replaceAll('\r\n','\n').replaceAll('\r','\n').split('\n')) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (!stack.some(entry => entry.skip)) output.push(line);
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      continue;
+    }
+    if (marker) {
+      fence = marker;
+    } else {
+      const heading = /^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line);
+      if (heading) {
+        const level = heading[1].length;
+        while (stack.length && stack.at(-1).level >= level) stack.pop();
+        const title = heading[2].replace(/[*_`]/g,'').toLowerCase().replace(/[&/]/g,' and ').replace(/\s+/g,' ').trim().replace(/[.:]+$/,'');
+        const skip = excluded.has(title) || /^full(?: no auto update)?\s*(?:[-–—:]|\()/.test(title) || /^full(?: no auto update)? editions?\b/.test(title);
+        stack.push({level,skip});
+      }
+    }
+    if (!stack.some(entry => entry.skip)) output.push(line);
+  }
+  const notes = output.join('\n').trim();
+  if (!notes.replace(/^ {0,3}#{1,6}[ \t]+.*$/gm,'').trim()) throw new Error('No Standard release notes remain after edition filtering.');
+  return notes;
+}
+
 export async function uploadStandardRelease({ directory, tag, release, token, request = fetch, log = console.log }) {
   const beta = tag?.includes('-beta.') === true;
   if (release.tagName !== tag || release.isDraft !== false || release.isPrerelease !== beta) {
@@ -42,6 +76,7 @@ export async function uploadStandardRelease({ directory, tag, release, token, re
   }
   if (!token?.trim()) throw new Error('Set the MODRINTH_TOKEN GitHub Actions secret before publishing.');
   const files = await standardFiles(directory, tag);
+  const changelog = standardReleaseNotes(release.body);
   const headers = { Authorization: token.trim(), 'User-Agent': `${repository}/release-workflow` };
   async function call(path, body) {
     const response = await request(api + path, {
@@ -54,11 +89,11 @@ export async function uploadStandardRelease({ directory, tag, release, token, re
   if (project.slug !== slug || !/^[a-zA-Z0-9]{8}$/.test(project.id)) {
     throw new Error('Modrinth lookup did not return the Sparkling Mutuals project.');
   }
-  const existing = await call(`/project/${project.id}/version?include_changelog=false`);
+  const existing = await call(`/project/${project.id}/version?include_changelog=true`);
   const channel = beta ? 'beta' : 'release';
   function matches(file, entry) {
     const remote = entry.files?.[0];
-    return entry.version_type === channel && entry.game_versions?.length === 1 && entry.game_versions[0] === file.minecraft &&
+    return entry.changelog === changelog && entry.version_type === channel && entry.game_versions?.length === 1 && entry.game_versions[0] === file.minecraft &&
       entry.loaders?.length === 1 && entry.loaders[0] === 'fabric' && entry.files?.length === 1 &&
       remote?.filename === file.name && remote?.hashes?.sha512 === file.sha512;
   }
@@ -79,7 +114,7 @@ export async function uploadStandardRelease({ directory, tag, release, token, re
       project_id: project.id,
       name: `${file.version} for ${file.minecraft}`,
       version_number: file.number,
-      changelog: '',
+      changelog,
       version_type: channel,
       loaders: ['fabric'],
       game_versions: [file.minecraft],

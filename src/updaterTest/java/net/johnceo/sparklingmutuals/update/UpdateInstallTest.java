@@ -24,6 +24,45 @@ import static org.junit.jupiter.api.Assertions.*;
 class UpdateInstallTest {
     @TempDir Path instance;
 
+    @Test void channelDefaultsToNormalAndPersistsWithoutChangingAutoUpdate() throws Exception {
+        var fixture = fixture();
+        assertEquals("normal", fixture.install.updateChannel());
+        fixture.install.autoUpdate();
+        fixture.install.saveAutoUpdate(false);
+        fixture.install.saveUpdateChannel("beta");
+        var reopened = new UpdateInstall(fixture.installed.getParent(), fixture.updates,
+            fixture.installed, "1.0.0", "26.3");
+        assertEquals("beta", reopened.updateChannel());
+        assertFalse(reopened.autoUpdate());
+        assertThrows(IOException.class, () -> reopened.saveUpdateChannel("action"));
+        assertEquals("beta", reopened.updateChannel());
+    }
+
+    @Test void changingChannelCancelsQueuedUpdateAndPreservesInstalledJar() throws Exception {
+        var fixture = fixture();
+        var next = jar("sparkling-mutuals", "full", "1.1.0", "26.3");
+        fixture.install.stage(artifact(next), output -> output.write(next));
+        assertTrue(fixture.install.hasPending());
+        fixture.install.saveUpdateChannel("beta");
+        assertFalse(fixture.install.hasPending());
+        assertArrayEquals(fixture.old, Files.readAllBytes(fixture.installed));
+        assertNull(fixture.install.verifyPending());
+    }
+
+    @Test void betaArtifactKeepsDigestIdentityAndRestartInstallationChecks() throws Exception {
+        var fixture = fixture();
+        var next = jar("sparkling-mutuals", "full", "1.1.0-beta.2", "26.3");
+        var artifact = new UpdateInstall.Artifact("1.1.0-beta.2", next.length, sha(next));
+        fixture.install.stage(artifact, output -> output.write(next));
+        assertEquals("1.1.0-beta.2", fixture.install.verifyPending());
+        fixture.install.install();
+        assertArrayEquals(next, Files.readAllBytes(fixture.installed));
+        assertFalse(fixture.install.hasPending());
+        for (var version : List.of("1.1.0-alpha.1", "1.1.0-beta.0", "1.1.0-beta.2/path")) {
+            assertThrows(IllegalArgumentException.class, () -> new UpdateInstall.Artifact(version, next.length, sha(next)));
+        }
+    }
+
     @Test void enablesAutoUpdateOnceAndHonorsSubsequentOptOut() throws Exception {
         var install = fixture().install;
         install.saveAutoUpdate(false);

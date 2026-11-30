@@ -45,7 +45,7 @@ public final class UpdateInstall {
 
     public record Artifact(String version, long size, String sha256) {
         public Artifact {
-            if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")
+            if (!version.matches("[0-9]+\\.[0-9]+\\.[0-9]+(?:-beta\\.[1-9][0-9]*)?")
                 || size < 1 || size > MAX_JAR_BYTES || !sha256.matches("[a-f0-9]{64}")) {
                 throw new IllegalArgumentException("Invalid Full artifact identity");
             }
@@ -104,6 +104,28 @@ public final class UpdateInstall {
         Properties properties = readProperties(path);
         properties.setProperty("autoUpdate", Boolean.toString(enabled));
         writeProperties(path, properties);
+    }
+
+    public String updateChannel() throws IOException {
+        String channel = readProperties(updates.resolve("preferences.properties")).getProperty("channel", "normal");
+        return java.util.Set.of("normal", "beta").contains(channel) ? channel : "normal";
+    }
+
+    public void saveUpdateChannel(String channel) throws IOException {
+        require(java.util.Set.of("normal", "beta").contains(channel), "Unknown update channel");
+        try (var handle = transactionChannel(); var lock = transactionLock(handle)) {
+            // Changing channels must not leave an update from the old channel queued for restart.
+            if (hasPending()) {
+                Pending pending = readPending();
+                checkOriginal(pending);
+                Files.delete(updates.resolve("pending.properties"));
+                Files.deleteIfExists(pending.staged);
+            }
+            var path = updates.resolve("preferences.properties");
+            Properties properties = readProperties(path);
+            properties.setProperty("channel", channel);
+            writeProperties(path, properties);
+        }
     }
 
     public Status status() throws IOException {

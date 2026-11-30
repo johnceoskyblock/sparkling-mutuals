@@ -40,6 +40,7 @@ object ModUpdates {
     @Volatile private var pending = false
     @Volatile private var retryInstall = false
     @Volatile private var preferencesSaving = false
+    @Volatile private var preferencesLoaded = false
     @Volatile var autoUpdate = false
         private set
     private var attemptedAutomatically: String? = null
@@ -47,6 +48,8 @@ object ModUpdates {
     val release get() = checker.state.release
     val label get() = status ?: checker.state.label
     val canToggle get() = installer != null && !preferencesSaving
+    val channel get() = checker.channel
+    val canChooseChannel get() = canToggle && !staging
     val canDownload get() = installer != null && !staging && (!pending || retryInstall) &&
         (retryInstall || checker.state.release?.let {
             it.asset != null && it.manifest != null && (ReleaseVersion.compareVersions(it.tag, installed) ?: 0) > 0
@@ -66,6 +69,7 @@ object ModUpdates {
                 val transaction = UpdateInstall(loader.gameDir.resolve("mods"), configDirectory.resolve("updates"),
                     installedPath, installed, minecraftVersion)
                 autoUpdate = transaction.autoUpdate()
+                checker.selectChannel(UpdateChannel.fromId(transaction.updateChannel()))
                 installer = transaction
                 Runtime.getRuntime().addShutdownHook(Thread({
                     if (transaction.hasPending() && !retryInstall) {
@@ -84,6 +88,8 @@ object ModUpdates {
                 } else if (last?.failed() == true) {
                     status = last.message()
                 }
+                preferencesLoaded = true
+                checker.check()
             } catch (failure: Exception) {
                 status = "Update installer unavailable"
                 logger.warn("Update installer could not initialize", failure)
@@ -91,7 +97,30 @@ object ModUpdates {
         }
     }
 
-    fun check(force: Boolean = false) = checker.check(force)
+    fun check(force: Boolean = false) { if (preferencesLoaded && !preferencesSaving) checker.check(force) }
+
+    fun cycleChannel() {
+        val transaction = installer ?: return
+        if (!canChooseChannel) return
+        preferencesSaving = true
+        val selected = channel.next()
+        worker.execute {
+            try {
+                transaction.saveUpdateChannel(selected.id)
+                checker.selectChannel(selected)
+                pending = false
+                retryInstall = false
+                attemptedAutomatically = null
+                status = null
+            } catch (failure: Exception) {
+                status = "Could not change update channel"
+                logger.warn("Could not save update channel", failure)
+            } finally {
+                preferencesSaving = false
+            }
+            checker.check(force = true)
+        }
+    }
 
     fun toggleAutoUpdate() {
         val transaction = installer ?: return
@@ -122,7 +151,7 @@ object ModUpdates {
             status = "Ready to install on restart"
             return
         }
-        if (!canDownload) return
+        if (preferencesSaving || !canDownload) return
         val release = checker.state.release ?: return
         val asset = release.asset ?: return
         val manifest = release.manifest ?: return

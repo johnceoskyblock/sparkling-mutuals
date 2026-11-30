@@ -14,6 +14,8 @@ Full keeps update checks and adds a **Download Update** button plus an **Auto Up
 
 Windows CI also tests restart installation while the running JAR is locked. A live Minecraft smoke test is still recommended before release.
 
+Full's update page has a **Channel** selector above the bottom buttons. **Normal Release** is the default and only follows published stable releases. **Beta Release** opts into published `X.Y.Z-beta.N` prereleases as well as newer stable releases, so a beta can graduate to its normal release. There is no Actions build channel. The selection is saved per instance, independently of Auto Update. Channel changes cancel a previously staged update and refresh the displayed notes. Neither channel automatically downgrades a newer installed build; switching back from a beta waits for a newer compatible stable release. Both channels require the exact Full/Minecraft asset, release manifest, SHA-256 and JAR metadata checks, and install only after exit. Standard and Full No Auto Update retain manual updates without these controls.
+
 ## Rehearse a release
 
 Run the **release** workflow from the Actions tab using **Run workflow** after the workflow is available on `master`. The manual run uses the selected branch, verifies all nine JARs, and produces the `verified-release-assets` workflow artifact. The publication job requires a matching version tag pushed to the main repository.
@@ -90,11 +92,11 @@ Release mode also:
 4. Lets the tag-triggered Actions build, test, and verify Minecraft **26.1.2, 26.2, and 26.3**, then publish the verified JARs.
 5. Checks the published release identity, latest-release metadata, tag, notes, and title. Downloads the expected GitHub assets and verifies sizes and SHA-256 hashes. For the consolidated layout, it also checks the manifest's version, Minecraft targets, and JAR sizes and hashes against the verified assets.
 
-The tag workflow uploads one Modrinth version per Minecraft target after GitHub publication succeeds. For example, Minecraft 26.3 gets version number `5.1.0+mc26.3` and title `5.1.0 for 26.3`. Each upload declares Fabric API and Fabric Language Kotlin and leaves the Modrinth changelog blank. GitHub release notes and in-game What’s New content are not copied to Modrinth. Stable tags use the Release channel and supported beta tags use Beta. A manual workflow rehearsal runs the publisher tests and builds artifacts.
+The tag workflow uploads one Modrinth version per Minecraft target after GitHub publication succeeds. For example, Minecraft 26.3 gets version number `5.1.0+mc26.3` and title `5.1.0 for 26.3`. Each upload declares Fabric API and Fabric Language Kotlin and includes shared and Standard-relevant sections from the published GitHub release body in the Modrinth changelog. Full-only sections and their subsections, plus download/installation tables, are omitted. In-game What’s New content remains separately bundled. Missing or entirely Full-only notes stop publication before any upload. Existing matching versions with different notes require manual review and are never overwritten. Stable tags use the Release channel and supported beta tags use Beta. A manual workflow rehearsal runs the publisher tests and builds artifacts.
 
 If the Modrinth job fails after GitHub has published, fix the cause and rerun failed jobs on the same Actions run. The job skips matching uploads and reports conflicts with existing files. This workflow applies to future release tags containing the integration.
 
-Stable releases only: `X.Y.Z`. Same-version re-releases, beta releases, deleting old versions, README edits, and conflict resolution remain manual tasks. A new stable version with the expected assets is discoverable by the mod's existing updater. This script does not run a live Minecraft GUI test.
+Supported versions: stable `X.Y.Z` and prerelease `X.Y.Z-beta.N`. Beta revisions must increase numerically; a beta cannot downgrade an existing stable version. Beta drafts/publication are marked prerelease and cannot replace the current latest stable release. All asset, manifest, metadata, CI and tag checks still apply. Same-version re-releases, other prerelease formats, deleting old versions, README edits, and conflict resolution remain manual tasks. A new stable version with the expected assets is discoverable by the mod's existing updater. This script does not run a live Minecraft GUI test.
 
 ## When it stops
 
@@ -117,3 +119,7 @@ pwsh -NoProfile -File ./scripts/tests/Ship.Tests.ps1
 The tests use disposable local Git repositories and mocked GitHub/HTTP responses. They exercise preview, rebase, merge, conflict/failure preservation, version/tag guards, release notes, and asset verification without GitHub writes. They also run in the PR build workflow.
 
 CLI references: [PR merge and expected head](https://cli.github.com/manual/gh_pr_merge), [GitHub API requests](https://cli.github.com/manual/gh_api).
+
+### Publish a beta through Ship
+
+Use the ordinary versioned command with an unused beta version, for example `-Version 5.0.5-beta.1`. Preview first and review all pending commits/changes. The script verifies all nine assets, the matching prerelease flag and that the latest stable release identity has not changed. It never silently promotes a beta to stable. The tag workflow publishes Standard to Modrinth's Beta channel; Full editions stay on GitHub. The normal stable command and its verification remain unchanged. A stable release can promote a higher beta base (for example5.0.5-beta.2 to5.0.5); rerunning the same tag remains prohibited.

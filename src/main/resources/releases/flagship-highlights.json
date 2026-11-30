@@ -1,4 +1,10 @@
 {
+  "5.0.5-beta.1": [
+    {"audience":"shared", "title":"Safari Party Finder preview", "details":"Browse and create Safari parties with /sm partyfinder or Party → Interactions. Choose Hotspot and a Safari mode. Finder is enabled on our primary backend; this experimental beta still needs real two-account gameplay testing."},
+    {"audience":"shared", "title":"Joining-player Safari cards", "details":"Finder parties can show each newly confirmed member's /sparkling card in local chat. Show joining player's Safari card defaults on under Party → Interactions."},
+    {"audience":"shared", "title":"New shared-sync primary preview", "details":"This beta uses our newly hosted party-sync primary. Other party members must use a client on the same service; older SafariUtils/SM clients remain on the former host until updated."},
+    {"audience":"updater", "title":"Choose your update channel", "details":"Full's update page now offers Normal Release (default) or Beta Release. Beta includes published previews and newer normal releases. Your channel is saved independently of Auto Update; changing it clears a queued update without downgrading a newer installed build."}
+  ],
   "5.0.4": [
     {"audience":"shared", "title":"Unclaimed ticket reward reminders", "details":"Open Miria's reward summary to check unclaimed awards. Get a warning at 26/28 and a persistent full reminder at 28/28. Return to the summary after claiming to refresh the count; a new connection or profile needs a fresh observation."},
     {"audience":"shared", "title":"Ticket lookup and Honeybug nests", "details":"Use /ticket [IGN] to check Safari Ticket balances in local chat. Honeybug Always On now includes remaining nests after biome completion; Standard keeps its visibility rules."}

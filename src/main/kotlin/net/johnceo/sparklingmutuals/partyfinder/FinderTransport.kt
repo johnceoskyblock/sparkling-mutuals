@@ -1,0 +1,82 @@
+package net.johnceo.sparklingmutuals.partyfinder
+
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.net.http.WebSocket
+import java.time.Duration
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
+import net.minecraft.client.Minecraft
+
+/** Per-operation callbacks return on the game thread. Credentials remain memory-only. */
+internal class FinderTransport {
+ companion object {const val ORIGIN="https://sm-safari-sync-primary.ethan-desnousse.workers.dev";const val PREFIX="/v1/party-finder"}
+ private val executor=java.util.concurrent.Executors.newSingleThreadExecutor{Thread(it,"SM party finder requests").apply{isDaemon=true}}
+ private val http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
+ private var token="";private var owner="";private var tokenUntil=0L
+ @Volatile private var generation=0L
+ @Volatile private var socket:WebSocket?=null
+ @Volatile private var connecting=false
+ @Volatile private var retryAt=0L
+ private val incoming=ArrayBlockingQueue<JsonObject>(16)
+ var onState:(JsonObject)->Unit={}
+ private fun call(path:String,body:JsonObject?,auth:String=""):JsonObject {
+  val request=HttpRequest.newBuilder(URI.create(ORIGIN+PREFIX+path)).timeout(Duration.ofSeconds(15))
+  if(auth.isNotEmpty())request.header("Authorization","Bearer $auth")
+  if(body==null)request.GET() else request.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+  val response=http.send(request.build(),HttpResponse.BodyHandlers.ofString())
+  check(response.body().length<=512000){"Party finder response too large"}
+  val value=runCatching{JsonParser.parseString(response.body()).asJsonObject}.getOrNull() ?: error("Party finder unavailable")
+  if(response.statusCode() !in 200..299)error(value.get("error")?.asString ?: "Party finder unavailable")
+  return value
+ }
+ fun request(path:String,body:JsonObject?=null,done:(Result<JsonObject>)->Unit) {
+  val client=Minecraft.getInstance();val player=client.player ?: return done(Result.failure(IllegalStateException("Join Hypixel first")))
+  val connection=client.connection;val user=client.user;val account=user.profileId.toString().replace("-","");val epoch=generation
+  CompletableFuture.supplyAsync({
+   synchronized(this) {
+    check(epoch==generation){"Request cancelled"}
+    if(owner!=account||System.currentTimeMillis()>=tokenUntil){
+     val serverId=call("/auth/start",JsonObject()).get("serverId")?.asString ?: error("Login unavailable")
+     check(serverId.matches(Regex("[0-9a-f]{32}"))){"Invalid login challenge"}
+     // Only Mojang's session service receives the access token.
+     client.services().sessionService().joinServer(user.profileId,user.accessToken,serverId)
+     val identity=call("/auth/finish",JsonObject().apply{addProperty("name",user.name);addProperty("serverId",serverId)})
+     check(identity.get("self")?.asString==account&&epoch==generation){"Account changed"}
+     token=identity.get("token").asString;owner=account;tokenUntil=System.currentTimeMillis()+540000
+    }
+    call(path,body,token)
+   }
+  },executor).whenComplete { result,error -> client.execute {
+   if(epoch!=generation)return@execute
+   if(client.player?.uuid!=player.uuid||client.connection!==connection||client.user.profileId!=user.profileId){done(Result.failure(IllegalStateException("Game context changed")));return@execute}
+   if(error!=null){if(error.cause?.message=="unauthorized")tokenUntil=0;done(Result.failure(error.cause ?: error))}else done(Result.success(result))
+  } }
+ }
+ fun tick(active:Boolean) {
+  if(!active){socket?.sendClose(1000,"Finder closed");socket=null;return}
+  while(true){val item=incoming.poll() ?: break;onState(item)}
+  if(socket!=null||connecting||System.currentTimeMillis()<retryAt||token.isEmpty()||System.currentTimeMillis()>=tokenUntil)return
+  connecting=true;retryAt=System.currentTimeMillis()+15000;val epoch=generation
+  http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).header("Authorization","Bearer $token")
+   .buildAsync(URI.create(ORIGIN.replace("https://","wss://")+PREFIX+"/events"),object:WebSocket.Listener {
+    private val buffer=StringBuilder()
+    override fun onOpen(ws:WebSocket){if(epoch!=generation){ws.abort();return};socket=ws;ws.request(1)}
+    override fun onText(ws:WebSocket,data:CharSequence,last:Boolean):CompletionStage<*>? {
+     if(epoch!=generation||ws!==socket){ws.abort();return null}
+     if(buffer.length+data.length>512000){ws.abort();return null};buffer.append(data)
+     if(last){val item=runCatching{JsonParser.parseString(buffer.toString()).asJsonObject}.getOrNull();buffer.setLength(0)
+      if(item==null||!incoming.offer(item)){ws.abort();socket=null;incoming.clear()}}
+     ws.request(1);return null
+    }
+    override fun onClose(ws:WebSocket,code:Int,reason:String):CompletionStage<*>?{if(socket===ws)socket=null;return null}
+    override fun onError(ws:WebSocket,error:Throwable){if(socket===ws)socket=null}
+   }).whenComplete { ws,error -> if(epoch==generation){connecting=false;if(error!=null)socket=null}else ws?.abort() }
+ }
+ fun reset(){generation++;socket?.abort();socket=null;connecting=false;retryAt=0;incoming.clear();token="";owner="";tokenUntil=0}
+}

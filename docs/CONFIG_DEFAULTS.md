@@ -16,7 +16,7 @@ Open `/sm` for settings and `/sm gui` to move or resize HUDs. The main and conte
 | Capsule trajectory preview | On. Width defaults to 3, with a range of 1–5. The option to show the path through terrain defaults on. |
 | Sparkle Warping | Both Full editions only. Warping and leeching default off. Reparty defaults to 22 seconds and warp defaults to 27 seconds. |
 | Shard sale guidance | On. Adjust it separately from the Hunting Box value HUD. |
-| In-game update downloads | Full only. 4.4.5 enables Auto Update once. Players can turn it off in the update screen. |
+| In-game update downloads | Full only. 4.4.5 enables Auto Update once. Players can turn it off in the update screen. Channel defaults to Normal Release; Beta Release is opt-in on the same page. |
 
 Standard’s box setting and Scrappy color have their own saved values. Full’s biome limits and Warp List stay available when switching back. **Accept Hideyho Quest** uses Minecraft’s keybinding settings and offers setup at startup in Standard when unbound. It can also be set under **Safari → Helpers → Capture tools**.
 
