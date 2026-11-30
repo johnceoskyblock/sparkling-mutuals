@@ -11,6 +11,9 @@ import java.time.Duration
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.TimeUnit
+import java.util.Base64
+import java.security.Signature
 import net.minecraft.client.Minecraft
 
 /** Per-operation callbacks return on the game thread. Credentials remain memory-only. */
@@ -29,7 +32,7 @@ internal class FinderTransport {
   val request=HttpRequest.newBuilder(URI.create(ORIGIN+PREFIX+path)).timeout(Duration.ofSeconds(15))
   if(auth.isNotEmpty())request.header("Authorization","Bearer $auth")
   if(body==null)request.GET() else request.header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString()))
-  val response=http.send(request.build(),HttpResponse.BodyHandlers.ofString())
+  val response=http.send(request.build(),HttpResponse.BodyHandler { net.johnceo.sparklingmutuals.skyblock.market.LimitedStringSubscriber(512000) })
   check(response.body().length<=512000){"Party finder response too large"}
   val value=runCatching{JsonParser.parseString(response.body()).asJsonObject}.getOrNull() ?: error("Party finder unavailable")
   if(response.statusCode() !in 200..299)error(value.get("error")?.asString ?: "Party finder unavailable")
@@ -38,17 +41,29 @@ internal class FinderTransport {
  fun request(path:String,body:JsonObject?=null,done:(Result<JsonObject>)->Unit) {
   val client=Minecraft.getInstance();val player=client.player ?: return done(Result.failure(IllegalStateException("Join Hypixel first")))
   val connection=client.connection;val user=client.user;val account=user.profileId.toString().replace("-","");val epoch=generation
+  val keyPair=client.profileKeyPairManager.prepareKeyPair()
   CompletableFuture.supplyAsync({
    synchronized(this) {
     check(epoch==generation){"Request cancelled"}
     if(owner!=account||System.currentTimeMillis()>=tokenUntil){
-     val serverId=call("/auth/start",JsonObject()).get("serverId")?.asString ?: error("Login unavailable")
-     check(serverId.matches(Regex("[0-9a-f]{32}"))){"Invalid login challenge"}
-     // Only Mojang's session service receives the access token.
-     client.services().sessionService().joinServer(user.profileId,user.accessToken,serverId)
-     val identity=call("/auth/finish",JsonObject().apply{addProperty("name",user.name);addProperty("serverId",serverId)})
+     val pair=keyPair.get(10,TimeUnit.SECONDS).orElseThrow{IllegalStateException("profile_key_unavailable")}
+     val data=pair.publicKey().data()
+     val certificate=FinderCertificate(data.expiresAt().toEpochMilli(),Base64.getEncoder().encodeToString(data.key().encoded),Base64.getEncoder().encodeToString(data.keySignature()))
+     // Public profile data needs no bearer token; the Worker verifies Mojang's signature.
+     val profileRequest=HttpRequest.newBuilder(URI.create("https://sessionserver.mojang.com/session/minecraft/profile/$account?unsigned=false"))
+      .timeout(Duration.ofSeconds(10)).header("Accept","application/json").GET().build()
+     val profileResponse=http.send(profileRequest,HttpResponse.BodyHandler { net.johnceo.sparklingmutuals.skyblock.market.LimitedStringSubscriber(16384) })
+     check(profileResponse.statusCode()==200){"profile_lookup_unavailable"}
+     val profile=JsonParser.parseString(profileResponse.body()).asJsonObject
+     val challenge=call("/auth/start",JsonObject().apply{addProperty("method","profile-key-v1")})
+     check(epoch==generation){"Request cancelled"}
+     val proof=FinderIdentity.request(challenge,certificate,profile,account,user.name,System.currentTimeMillis(),ORIGIN+PREFIX){payload->
+      Signature.getInstance("SHA256withRSA").run{initSign(pair.privateKey());update(payload);sign()}
+     }
+     val identity=call("/auth/profile",proof)
      check(identity.get("self")?.asString==account&&epoch==generation){"Account changed"}
-     token=identity.get("token").asString;owner=account;tokenUntil=System.currentTimeMillis()+540000
+     token=identity.get("token").asString;owner=account
+     tokenUntil=minOf(identity.get("expiresAt").asLong-10000,System.currentTimeMillis()+540000)
     }
     call(path,body,token)
    }

@@ -2,6 +2,10 @@
 
 Open `/sm partyfinder` or **Party → Interactions → Safari Party Finder**. Available in Standard, Full and Full No Auto Update. All editions share one SM listing pool, separate from SBO.
 
+The command queues the screen opening until chat submission finishes. The settings button opens it directly and keeps the settings page as its Back destination.
+
+**Current live blocker (30 November):** the test client displays `session_unverified`. An isolated Cloudflare remote preview receives HTTP 403 from Mojang's session verification, profile lookup and public-key endpoints. The hosted negative-authentication checks established rejection only, not successful real-account authentication. Finder listing/joining is not ready for a gameplay success claim until a reachable, verified authentication path is implemented and tested. Do not fall back to UUID-only ownership or send Minecraft access tokens to the Worker.
+
 ## Listing options
 
 - **Hotspot party** checkbox.

@@ -4,6 +4,8 @@
 
 ### All editions
 
+- Fixed `/sm partyfinder` closing immediately after chat submission. The screen now opens after chat has finished closing. Finder's live account-verification blocker is still being investigated; this command fix does not resolve backend authentication.
+
 - Open **Safari Party Finder** under **Party → Interactions** or `/sm partyfinder`. Create/browse one shared pool across Standard, Full and Full No Auto Update, with a Hotspot checkbox and Unique, Full Clear, Sparkle Checks, Doomspiral Sparkle Warp or Wumpa Sparkle Warp options.
 - Active Finder listings invite applicants automatically; an explicit Join request accepts that host's invitation automatically. The Finder never leaves another party for you. Confirmed Hypixel membership applies the listing's mode and Hotspot setting; Sparkle Warp listings do not enable unrelated entry/warp controls.
 - **Show joining player's Safari card** defaults on. Confirmed new members of a Finder party show the existing `/sparkling` card in local chat; disable it under Party → Interactions. Duplicate roster refreshes and outdated lookup results are suppressed.

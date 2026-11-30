@@ -18,6 +18,14 @@ const state=a=>call('/state',undefined,a.token).then(r=>r.json());
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await pause(20)}throw Error('Socket update timeout')}
 try{
+ await test('profile-key method issues isolated bounded challenges and consumes failed finishes once',async()=>{
+  const start=await call('/auth/start',{method:'profile-key-v1'});assert.equal(start.status,200);
+  const challenge=await start.json();assert.match(challenge.challengeId,/^[0-9a-f]{32}$/);assert.match(challenge.nonce,/^[0-9a-f]{64}$/);
+  const body={challengeId:challenge.challengeId};
+  assert.equal((await (await call('/auth/profile',body)).json()).error,'invalid_profile_proof');
+  assert.equal((await (await call('/auth/profile',body)).json()).error,'challenge_expired');
+  assert.equal((await call('/auth/start',{method:'unknown'})).status,400);
+ });
  await test('feature gate leaves existing primary healthy',async()=>{const disabled=make(false);try{assert.equal((await call('/auth/start',{},'',disabled)).status,503);assert.equal((await disabled.dispatchFetch(origin+'/v1/health')).status,200);const response=await disabled.dispatchFetch(origin+'/v1/auth/uuid/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uuid:'e'.repeat(32)})});assert.equal(response.status,200)}finally{await disabled.dispose()}});
  await test('verified challenge is consumed once and canonical identity owns listing',async()=>{const a=await actor();assert.equal((await call('/auth/finish',{name:a.name,serverId:a.serverId})).status,400);const r=await call('/publish',{mode:'unique',hotspot:true,members:[a.self],name:'Imposter',self:'f'.repeat(32)},a.token);assert.equal(r.status,200);assert.equal((await r.json()).name,a.name);await call('/remove',{},a.token)});
  await test('failed name proof consumes its challenge too',async()=>{const {serverId}=await (await call('/auth/start',{})).json();assert.equal((await call('/auth/finish',{name:'Mismatch',serverId})).status,400);assert.equal((await call('/auth/finish',{name:'User99',serverId})).status,400)});

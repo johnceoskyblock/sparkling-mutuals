@@ -48,7 +48,12 @@ object PartyFinder {
   if(!validServer(Minecraft.getInstance())){status="Join Hypixel to use Party Finder.";return}
   if(busy)return;busy=true;val requestedEpoch=epoch
   transport.request(path,body){result->busy=false;if(epoch!=requestedEpoch)return@request;result.onSuccess{it.get("stateVersion")?.asLong?.let{v->stateVersion=maxOf(stateVersion,v)};status="Connected";done(it)}.onFailure{
-   status=when(it.message){"finder_not_deployed"->"Party finder backend is not enabled yet.";"rate_limited"->"Slow down; retry shortly.";else->"Party finder: ${it.message?.take(90) ?: "Connection failed"}"}
+   status=when(it.message){"finder_not_deployed"->"Party finder backend is not enabled yet.";"rate_limited"->"Slow down; retry shortly."
+    "profile_key_unavailable","profile_key_expired"->"Minecraft signing key unavailable. Reconnect and retry."
+    "profile_lookup_unavailable","stale_profile"->"Fresh Minecraft profile unavailable. Retry shortly."
+    "profile_proof_unsupported"->"Finder server needs the profile-proof update."
+    "invalid_profile_proof","session_unverified"->"Minecraft ownership verification failed; no party listed."
+    else->"Party finder: ${it.message?.take(90) ?: "Connection failed"}"}
   }}
  }
  fun refresh(){call("/state",done=::receive)}
