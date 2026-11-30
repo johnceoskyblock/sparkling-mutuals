@@ -13,7 +13,8 @@ class FinderIdentityTest {
  private fun profile()=JsonParser.parseString("""{"id":"$id","name":"Player_1","properties":[{"name":"textures","value":"${Base64.getEncoder().encodeToString("""{"profileId":"$id","profileName":"Player_1","timestamp":$now}""".toByteArray())}","signature":"AQID"}]}""").asJsonObject
  @Test fun `proof body is account origin and challenge bound and contains no private material`() {
   var signed=""
-  val result=FinderIdentity.request(challenge(),FinderCertificate(now+3600000,"AQID","BAUG"),profile(),id,"Player_1",now,origin){signed=it.toString(Charsets.UTF_8);byteArrayOf(1,2,3)}
+  val skewedChallenge=challenge().apply{addProperty("expiresAt",now+76000)}
+  val result=FinderIdentity.request(skewedChallenge,FinderCertificate(now+3600000,"AQID","BAUG"),profile(),id,"Player_1",now,origin){signed=it.toString(Charsets.UTF_8);byteArrayOf(1,2,3)}
   assertTrue(signed.startsWith("SM-Finder-Profile-v1\n$origin\n${"a".repeat(32)}\n${"b".repeat(64)}\n$id\nPlayer_1\n${now+3600000}\n"))
   assertEquals(64,signed.substringAfterLast('\n').length)
   assertEquals("AQID",result.get("proof").asString)

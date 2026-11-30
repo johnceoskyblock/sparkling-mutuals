@@ -14,7 +14,8 @@ internal object FinderIdentity {
   require(challenge.get("origin")?.asString==origin){"invalid_profile_proof"}
   val id=challenge.get("challengeId").asString;val nonce=challenge.get("nonce").asString
   require(id.matches(Regex("[0-9a-f]{32}"))&&nonce.matches(Regex("[0-9a-f]{64}"))){"invalid_profile_proof"}
-  require(challenge.get("expiresAt").asLong in (now+1)..(now+60000)){"challenge_expired"}
+  // The Worker enforces the exact TTL on its own clock.
+  require(challenge.get("expiresAt").asLong in (now-120000)..(now+180000)){"challenge_expired"}
   require(certificate.expiresAt in (now+1)..(now+7*86400000L)){"profile_key_expired"}
   require(uuid.matches(Regex("[0-9a-f]{32}"))&&name.matches(Regex("[A-Za-z0-9_]{1,16}"))){"invalid_profile_proof"}
   require(profile.get("id")?.asString==uuid&&profile.get("name")?.asString==name){"account_changed"}

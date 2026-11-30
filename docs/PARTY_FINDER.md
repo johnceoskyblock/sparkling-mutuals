@@ -4,14 +4,14 @@ Open `/sm partyfinder` or **Party → Interactions → Safari Party Finder**. Av
 
 The command queues the screen opening until chat submission finishes. The settings button opens it directly and keeps the settings page as its Back destination.
 
-**Current live blocker (30 November):** the test client displays `session_unverified`. An isolated Cloudflare remote preview receives HTTP 403 from Mojang's session verification, profile lookup and public-key endpoints. The hosted negative-authentication checks established rejection only, not successful real-account authentication. Finder listing/joining is not ready for a gameplay success claim until a reachable, verified authentication path is implemented and tested. Do not fall back to UUID-only ownership or send Minecraft access tokens to the Worker.
+The primary Finder supports signed profile proof. A real account has authenticated in an isolated test; live Hypixel listing and multi-player behavior still need verification. Finder never sends Minecraft access tokens or private keys to the Worker.
 
 ## Listing options
 
 - **Hotspot party** checkbox.
 - **Unique**, **Full Clear**, **Sparkle Checks**, **Sparkle Warp: Doomspiral**, or **Sparkle Warp: Wumpa**.
 
-No stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse/filter, list/update/remove, hide a host for the current session, and cancel a join request from this screen.
+No stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse and filter listings here. Select **Create / My Party** to choose a mode and Hotspot setting in a separate menu; a successful creation returns to the unfiltered browser. Existing listings can also be updated or removed there.
 
 Listing a party enables automatic invitations for applicants while that listing is active. Clicking **Join** authorizes automatic acceptance only of that host's invitation for the pending request. The finder never leaves another party for you. Pending invitations reserve seats for up to 60 seconds. Listings expire after 120 seconds without refresh. Closing the screen leaves an explicitly active listing/request running; **Remove listing** / **Cancel request** stops it. Disconnect/account changes stop the local session.
 

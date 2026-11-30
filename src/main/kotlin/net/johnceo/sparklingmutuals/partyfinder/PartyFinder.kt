@@ -37,9 +37,8 @@ object PartyFinder {
  private var stateVersion=0L
  private var rosterRevision=-1L
  private val sending=hashSetOf<String>()
- private val blocked=hashSetOf<String>()
  val pending get()=flow.pending
- val active get()=hosting||flow.pending!=null||Minecraft.getInstance().smScreen is PartyFinderScreen
+ val active get()=hosting||flow.pending!=null||(Minecraft.getInstance().smScreen is PartyFinderScreen||Minecraft.getInstance().smScreen is PartyFinderCreateScreen)
  fun register(){if(registered)return;registered=true;transport.onState=::receive
   ClientReceiveMessageEvents.GAME.register { message,overlay -> if(!overlay)Minecraft.getInstance().execute { chat(message.string) } }
  }
@@ -59,7 +58,7 @@ object PartyFinder {
  fun refresh(){call("/state",done=::receive)}
  private fun self()=Minecraft.getInstance().player?.uuid?.toString()?.replace("-","")
  private fun validServer(client:Minecraft)=client.currentServer?.ip?.substringBefore(':')?.lowercase()?.let{it=="hypixel.net"||it.endsWith(".hypixel.net")}==true
- fun publish(mode:FinderMode,hotspot:Boolean){
+ fun publish(mode:FinderMode,hotspot:Boolean,onPublished:()->Unit={}){
   val client=Minecraft.getInstance();if(!validServer(client))return tell("Join Hypixel first.")
   if(busy)return
   val expectedEpoch=epoch
@@ -74,7 +73,7 @@ object PartyFinder {
     hosting=true;hostMode=mode;hostHotspot=hotspot;
     self()?.let{if(finderLeader!=it)startCards(it,client)}
     if(changed){SafariFullClear.select(mode.mode);HotspotToggle.set(hotspot,feedback={client.player?.sendSystemMessage(it)})}
-    nextPublish=System.currentTimeMillis()+30000;status="Party listed · automatic invitations active";refreshLater()}
+    nextPublish=System.currentTimeMillis()+30000;status="Party listed · automatic invitations active";refreshLater();onPublished()}
   }
  }
  private fun refreshLater(){nextPoll=0}
@@ -94,7 +93,6 @@ object PartyFinder {
   if(request!=null)transport.request("/cancel",JsonObject().apply{addProperty("request",request.id)}){}
  }
  fun remove(){hosting=false;epoch++;sending.clear();transport.request("/remove",JsonObject()){result->if(result.isFailure)status="Listing removal pending expiry"};status="Listing removed"}
- fun block(party:FinderParty){blocked.add(party.id);parties=parties.filter{it.id!=party.id}}
  private fun parseRequest(value:JsonObject):FinderRequest?=runCatching {
   fun s(k:String)=value.get(k).asString
   FinderRequest(s("id"),s("host"),s("guest"),s("name"),value.get("expires").asLong,s("status"),s("mode"),value.get("hotspot").asBoolean,s("hostName"))
@@ -107,7 +105,7 @@ object PartyFinder {
   parties=value.getAsJsonArray("parties")?.takeIf{it.size()<=200}?.mapNotNull { element ->runCatching {
    val p=element.asJsonObject
    FinderParty(p.get("id").asString,p.get("name").asString,p.get("mode").asString,p.get("hotspot").asBoolean,p.getAsJsonArray("members").map{it.asString},p.get("revision").asString)
-  }.getOrNull()?.takeIf{it.id !in blocked&&it.name.matches(Regex("[A-Za-z0-9_]{1,16}"))&&FinderMode.from(it.mode)!=null&&it.members.size in 1..4}}.orEmpty()
+  }.getOrNull()?.takeIf{it.name.matches(Regex("[A-Za-z0-9_]{1,16}"))&&FinderMode.from(it.mode)!=null&&it.members.size in 1..4}}.orEmpty()
   requests=value.getAsJsonArray("requests")?.takeIf{it.size()<=16}?.mapNotNull{runCatching{parseRequest(it.asJsonObject)}.getOrNull()}.orEmpty()
   flow.pending?.let{previous->requests.firstOrNull{it.id==previous.id}?.let(flow::request) ?: run {if(!flow.waitingForJoin||previous.expires<System.currentTimeMillis()||!parties.any{it.id==previous.host&&it.mode==previous.mode&&it.hotspot==previous.hotspot}){flow.reset();seenInvite=null;status="Request expired or listing removed"}}}
   flow.pending?.let{r->if(parties.none{it.id==r.host&&it.mode==r.mode&&it.hotspot==r.hotspot}){flow.reset();seenInvite=null}}
