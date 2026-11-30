@@ -32,10 +32,11 @@ internal class UpdateDetailsScreen(private val parent: Screen, private val highl
     private var grab=0.0
     private val left get()=(width-(width-32).coerceAtMost(740))/2
     private val right get()=width-left
-    private val notesBottom get() = highlightsPage?.layout?.contentBottom ?: height-52
+    private val notesBottom get() = highlightsPage?.layout?.contentBottom ?: height-82
     private val trackX get() = highlightsPage?.layout?.trackX ?: right-7
     private var downloadButton: Button? = null
     private var autoUpdateButton: Button? = null
+    private var channelButton: Button? = null
     override fun init() {
         dragging=false
         wrappedBlocks = null
@@ -48,6 +49,10 @@ internal class UpdateDetailsScreen(private val parent: Screen, private val highl
             return
         }
         ModUpdates.check(force=true)
+        channelButton = addRenderableWidget(Button.builder(Component.literal("Channel: Normal Release")) {
+            ModUpdates.cycleChannel()
+            offset = 0
+        }.bounds(left,height-64,minOf(230,right-left),22).build())
         val buttonWidth = ((right-left-18)/4).coerceAtMost(150)
         autoUpdateButton = addRenderableWidget(Button.builder(Component.literal("Auto Update: Off")) {
             ModUpdates.toggleAutoUpdate()
@@ -69,6 +74,7 @@ internal class UpdateDetailsScreen(private val parent: Screen, private val highl
     private fun refreshUpdateControls() {
         downloadButton?.let { it.active = ModUpdates.canDownload; it.message = Component.literal(ModUpdates.downloadLabel) }
         autoUpdateButton?.let { it.active = ModUpdates.canToggle; it.message = Component.literal("Auto Update: " + if (ModUpdates.autoUpdate) "On" else "Off") }
+        channelButton?.let { it.active = ModUpdates.canChooseChannel; it.message = Component.literal("Channel: ${ModUpdates.channel.label}") }
     }
     override fun tick() { if (highlights == null) { ModUpdates.check(); refreshUpdateControls() } }
     override fun isPauseScreen()=false

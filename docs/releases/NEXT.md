@@ -17,6 +17,8 @@ Local automated/offline checks do not certify a real two-account Hypixel invite/
 
 ### Distribution
 
+- Full's update page now offers **Normal Release** (default) or **Beta Release**. Beta opts into published betas and newer normal releases; the selected channel is remembered independently of Auto Update. Changing channels clears an update already queued for restart. Downloads retain the existing Full/Minecraft, manifest and SHA-256 verification. A newer installed beta is not automatically downgraded when switching back to Normal Release. Standard and Full No Auto Update remain manual-update editions.
+
 - Standard releases on Modrinth now include shared and Standard-relevant release notes. Full-only sections and the GitHub download table are omitted; existing published versions are not edited.
 
 ### Downloads

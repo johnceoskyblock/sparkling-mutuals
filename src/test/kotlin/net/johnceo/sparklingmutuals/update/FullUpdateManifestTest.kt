@@ -17,6 +17,13 @@ class FullUpdateManifestTest {
     private fun manifest(vararg files: String, version: String = "4.1.0") =
         """{"version":"$version","files":[${files.joinToString()}]}"""
 
+    @Test fun `beta manifests verify the same Full target filename and digest as normal releases`() {
+        val version = "4.2.0-beta.1"
+        val body = manifest(row(filename = "sparkling-mutuals-$version-full+mc26.3.jar"), version = version)
+        assertEquals(version, FullUpdateManifest.artifact(body, version, "26.3").version())
+        assertThrows(Exception::class.java) { FullUpdateManifest.artifact(body, "4.2.0", "26.3") }
+    }
+
     @Test fun `loads the exact Full entry alongside other distribution entries`() {
         val result = FullUpdateManifest.artifact(manifest(
             row("standard", filename = "sparkling-mutuals-4.1.0+mc26.3.jar"),

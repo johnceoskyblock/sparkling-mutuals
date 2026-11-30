@@ -18,42 +18,64 @@ class ReleaseUpdateChecker(
     @Volatile var state = State(); private set
     private var running = false
     private var nextCheck = Long.MIN_VALUE
+    private var generation = 0L
+    @Volatile var channel = UpdateChannel.NORMAL; private set
+
+    @Synchronized fun selectChannel(selected: UpdateChannel) {
+        if (channel == selected) return
+        channel = selected
+        generation++
+        running = false
+        nextCheck = Long.MIN_VALUE
+        state = State()
+    }
 
     @Synchronized fun check(force: Boolean = false) {
         if (running || !force && clock() < nextCheck) return
         running = true
+        val request = generation
+        val selected = channel
         state = state.copy(label = "Checking…")
         execute {
             var success = false
             try {
-                val found = newest(fetch(), minecraft) ?: error("No compatible stable release")
+                val found = newest(fetch(), minecraft, selected) ?: error("No compatible release")
                 val comparison = compareVersions(found.tag, installed) ?: error("Unknown installed version")
-                state = State(when {
-                    comparison > 0 -> "Update available"
-                    comparison < 0 -> "Development build"
-                    else -> "Up to Date"
-                }, found)
-                success = true
-                if (comparison > 0) onUpdate(found)
+                synchronized(this) {
+                    if (request == generation) {
+                        state = State(when {
+                            comparison > 0 -> "Update available"
+                            comparison < 0 -> "Newer than selected channel"
+                            else -> "Up to Date"
+                        }, found)
+                        success = true
+                        if (comparison > 0) onUpdate(found)
+                    }
+                }
             } catch (_: Exception) {
-                state = state.copy(label = "Couldn't check")
+                synchronized(this) {
+                    if (request == generation) state = State(label = "Couldn't check")
+                }
             } finally {
                 synchronized(this) {
-                    nextCheck = clock() + if (success) 300_000L else 60_000L
-                    running = false
+                    if (request == generation) {
+                        nextCheck = clock() + if (success) 300_000L else 60_000L
+                        running = false
+                    }
                 }
             }
         }
     }
 
     companion object {
-        fun newest(body: String, minecraft: String): Release? = JsonParser.parseString(body).asJsonArray
+        fun newest(body: String, minecraft: String, channel: UpdateChannel = UpdateChannel.NORMAL): Release? = JsonParser.parseString(body).asJsonArray
             .map { it.asJsonObject }.mapNotNull { row ->
                 val tag = row.get("tag_name")?.takeUnless { it.isJsonNull }?.asString ?: return@mapNotNull null
-                if (compareVersions(tag, tag) == null || row.get("draft")?.asBoolean == true ||
-                    row.get("prerelease")?.asBoolean == true) return@mapNotNull null
+                if (row.get("draft")?.asBoolean == true) return@mapNotNull null
                 val version = tag.removePrefix("v")
-                if (!version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+"))) return@mapNotNull null
+                val stable = version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")) && row.get("prerelease")?.asBoolean != true
+                val beta = version.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+-beta\\.[1-9][0-9]*")) && row.get("prerelease")?.asBoolean == true
+                if (!stable && !(channel == UpdateChannel.BETA && beta)) return@mapNotNull null
                 val assets = row.getAsJsonArray("assets")?.map { it.asJsonObject }.orEmpty()
                 fun candidates(name: String) = assets.filter { it.get("name")?.asString == name }
                 fun trustedUrl(name: String): URI? {
@@ -67,9 +89,12 @@ class ReleaseUpdateChecker(
                 if (fullAssets.size > 1) return@mapNotNull null
                 if (fullAssets.isEmpty() && (candidates("build-manifest.json").isNotEmpty() ||
                         candidates("sparkling-mutuals-$version+mc$minecraft.jar").size != 1)) return@mapNotNull null
+                val artifact = trustedUrl(name)
+                val manifest = trustedUrl("build-manifest.json")
+                if (beta && (artifact == null || manifest == null)) return@mapNotNull null
                 Release(tag, row.get("name")?.takeUnless { it.isJsonNull }?.asString.orEmpty(),
                     row.get("body")?.takeUnless { it.isJsonNull }?.asString.orEmpty(),
-                    trustedUrl(name), trustedUrl("build-manifest.json"))
+                    artifact, manifest)
             }.maxWithOrNull { a, b -> compareVersions(a.tag, b.tag)!! }
 
         fun compareVersions(a: String, b: String): Int? = ReleaseVersion.compareVersions(a, b)

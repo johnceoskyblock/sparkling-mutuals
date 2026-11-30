@@ -14,6 +14,8 @@ Full keeps update checks and adds a **Download Update** button plus an **Auto Up
 
 Windows CI also tests restart installation while the running JAR is locked. A live Minecraft smoke test is still recommended before release.
 
+Full's update page has a **Channel** selector above the bottom buttons. **Normal Release** is the default and only follows published stable releases. **Beta Release** opts into published `X.Y.Z-beta.N` prereleases as well as newer stable releases, so a beta can graduate to its normal release. There is no Actions build channel. The selection is saved per instance, independently of Auto Update. Channel changes cancel a previously staged update and refresh the displayed notes. Neither channel automatically downgrades a newer installed build; switching back from a beta waits for a newer compatible stable release. Both channels require the exact Full/Minecraft asset, release manifest, SHA-256 and JAR metadata checks, and install only after exit. Standard and Full No Auto Update retain manual updates without these controls.
+
 ## Rehearse a release
 
 Run the **release** workflow from the Actions tab using **Run workflow** after the workflow is available on `master`. The manual run uses the selected branch, verifies all nine JARs, and produces the `verified-release-assets` workflow artifact. The publication job requires a matching version tag pushed to the main repository.

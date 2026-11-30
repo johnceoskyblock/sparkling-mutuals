@@ -4,6 +4,49 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class ReleaseUpdateCheckerTest {
+    private fun downloadable(version: String, preview: Boolean = version.contains("-beta."), mc: String = "26.3"): String {
+        val prefix = "https://github.com/johnceoskyblock/sparkling-mutuals/releases/download/v$version/"
+        val name = "sparkling-mutuals-$version-full+mc$mc.jar"
+        return """{"tag_name":"v$version","prerelease":$preview,"assets":[{"name":"$name","browser_download_url":"$prefix$name"},{"name":"build-manifest.json","browser_download_url":"${prefix}build-manifest.json"}]}"""
+    }
+
+    @Test fun `normal is the default and beta opt in accepts only properly classified betas`() {
+        val body = "[${downloadable("5.0.4")},${downloadable("5.0.5-beta.2")},${downloadable("5.0.5-beta.11")}," +
+            "${downloadable("9.0.0", true)},${downloadable("10.0.0-beta.1", false)}]"
+        assertEquals("v5.0.4", ReleaseUpdateChecker.newest(body, "26.3")?.tag)
+        assertEquals("v5.0.5-beta.11", ReleaseUpdateChecker.newest(body, "26.3", UpdateChannel.BETA)?.tag)
+        assertEquals(UpdateChannel.NORMAL, UpdateChannel.fromId(null))
+        assertEquals(UpdateChannel.NORMAL, UpdateChannel.fromId("action"))
+    }
+
+    @Test fun `beta channel graduates to a newer normal release and retains exact artifact guards`() {
+        val body = "[${downloadable("5.0.5-beta.2")},${downloadable("5.0.5")},${downloadable("8.0.0-beta.1", mc = "26.2")}]"
+        assertEquals("v5.0.5", ReleaseUpdateChecker.newest(body, "26.3", UpdateChannel.BETA)?.tag)
+        val wrong = downloadable("5.0.6-beta.1").replace("https://github.com/", "https://evil.example/")
+        assertNull(ReleaseUpdateChecker.newest("[$wrong]", "26.3", UpdateChannel.BETA))
+        assertNull(ReleaseUpdateChecker.newest("[${downloadable("5.0.6-beta.1").replace("build-manifest.json", "other.json")}]", "26.3", UpdateChannel.BETA))
+    }
+
+    @Test fun `changing channel discards old requests and immediately refreshes without auto downgrading`() {
+        val tasks = mutableListOf<() -> Unit>()
+        val updates = mutableListOf<String>()
+        val checker = ReleaseUpdateChecker("5.0.5-beta.1", "26.3", {
+            "[${downloadable("5.0.4")},${downloadable("5.0.5-beta.2")}]"
+        }, { tasks.add(it) }, onUpdate = { updates.add(it.tag) })
+        checker.check()
+        checker.selectChannel(UpdateChannel.BETA)
+        checker.check()
+        tasks.removeAt(0)() // Normal response is obsolete, including its cooldown.
+        assertNull(checker.state.release)
+        tasks.removeAt(0)()
+        assertEquals(listOf("v5.0.5-beta.2"), updates)
+        checker.selectChannel(UpdateChannel.NORMAL)
+        assertNull(checker.state.release)
+        checker.check(); tasks.removeAt(0)()
+        assertEquals("Newer than selected channel", checker.state.label)
+        assertEquals(listOf("v5.0.5-beta.2"), updates)
+    }
+
     private fun row(version: String, mc: String = "26.3", flags: String = "") =
         """{"tag_name":"v$version","name":"v$version","body":null,"assets":[{"name":"sparkling-mutuals-$version+mc$mc.jar"}]$flags}"""
 
