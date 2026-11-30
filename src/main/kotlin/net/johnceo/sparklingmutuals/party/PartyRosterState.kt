@@ -17,6 +17,7 @@ class PartyRosterState {
         leader = nextLeader
         known = true
     }
+    fun shouldNotifyLookupTimeout(quietWhenSolo: Boolean) = !quietWhenSolo || !known || members.isNotEmpty()
     fun isLeader(uuid: String) = known && leader == uuid.lowercase()
     fun invalidate() { if (known) continuity++; known = false; leader = null }
     fun withLocal(local: String): Set<String>? = if (known) (members + local.lowercase()).toSet() else null

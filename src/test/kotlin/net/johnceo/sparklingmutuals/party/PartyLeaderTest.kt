@@ -21,4 +21,15 @@ class PartyLeaderTest {
         assertEquals(PartyRosterSignals.Change.MEMBERS, PartyRosterSignals.change("[MVP+] Alex has left the party."))
         assertFalse(PartyRosterSignals.changed("Party > Alex: Steve has promoted Alex to Party Leader"))
     }
+    @Test fun `only background lookup for confirmed solo is quiet`() {
+        val state = PartyRosterState()
+        assertTrue(state.shouldNotifyLookupTimeout(true))
+        state.update(emptyList())
+        assertFalse(state.shouldNotifyLookupTimeout(true))
+        assertTrue(state.shouldNotifyLookupTimeout(false))
+        state.update(listOf("a", "b"), "a")
+        assertTrue(state.shouldNotifyLookupTimeout(true))
+        state.invalidate()
+        assertTrue(state.shouldNotifyLookupTimeout(true))
+    }
 }

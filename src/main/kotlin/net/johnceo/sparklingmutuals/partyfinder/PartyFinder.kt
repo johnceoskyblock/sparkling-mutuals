@@ -58,11 +58,11 @@ object PartyFinder {
  fun refresh(){call("/state",done=::receive)}
  private fun self()=Minecraft.getInstance().player?.uuid?.toString()?.replace("-","")
  private fun validServer(client:Minecraft)=client.currentServer?.ip?.substringBefore(':')?.lowercase()?.let{it=="hypixel.net"||it.endsWith(".hypixel.net")}==true
- fun publish(mode:FinderMode,hotspot:Boolean,onPublished:()->Unit={}){
+ fun publish(mode:FinderMode,hotspot:Boolean,background:Boolean=false,onPublished:()->Unit={}){
   val client=Minecraft.getInstance();if(!validServer(client))return tell("Join Hypixel first.")
   if(busy)return
   val expectedEpoch=epoch
-  PartyManager.refreshPartyInfo {
+  PartyManager.refreshPartyInfo(quietWhenSolo=background) {
    if(epoch!=expectedEpoch)return@refreshPartyInfo
    self() ?: return@refreshPartyInfo
    if(PartyManager.hasTeammates(client)&&PartyManager.isLeader(client.player!!.uuid.toString())!=true)return@refreshPartyInfo tell("Only the party leader can list a party.")
@@ -122,7 +122,7 @@ object PartyFinder {
   if(hosting){
    if(PartyManager.hasInfo&&rosterRevision!=PartyManager.revision){rosterRevision=PartyManager.revision;nextPublish=0}
    if(PartyManager.hasInfo&&PartyManager.hasTeammates(client)&&PartyManager.isLeader(client.player!!.uuid.toString())!=true){remove();tell("Finder listing removed after leadership changed.");return}
-   if(!busy&&now>=nextPublish){nextPublish=now+30000;publish(hostMode,hostHotspot)}
+   if(!busy&&now>=nextPublish){nextPublish=now+30000;publish(hostMode,hostHotspot,background=true)}
    val ack=requests.firstOrNull{it.host==id&&it.status=="pending"&&it.id in invited}
    if(ack!=null&&!busy)call("/invited",JsonObject().apply{addProperty("request",ack.id)}){refreshLater()}
    val request=requests.firstOrNull{it.host==id&&it.status=="pending"&&it.expires>now&&it.id !in invited&&it.id !in sending}
