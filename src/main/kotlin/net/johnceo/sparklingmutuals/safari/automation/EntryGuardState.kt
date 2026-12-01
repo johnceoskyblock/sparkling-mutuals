@@ -4,6 +4,8 @@ enum class EntryStage { UNKNOWN, OTHER, TORRHUS, SAFARI }
 
 /** Entry controls always require current party presence; run/location heuristics cannot bypass them. */
 object EntryGuardDecision {
+    fun rewardHold(stage:EntryStage, activeRun:Boolean, hasFullMember:Boolean, shiftOverride:Boolean=false) =
+        stage==EntryStage.TORRHUS && !activeRun && hasFullMember && !shiftOverride
     fun block(stage: EntryStage, downtime: Boolean, kick: Boolean,
               presenceReady: Boolean, identityPending: Boolean, shiftOverride: Boolean = false): Boolean = !shiftOverride && when (stage) {
         EntryStage.OTHER -> false
@@ -30,7 +32,7 @@ class EntryKickHold {
 
 /** The latest readiness state per sender is sufficient; kick evidence is independent and conservative. */
 data class EntryPartyMessage(val text: String, val sender: String, val world: Any?, val kickContext: Boolean,
-    val downtime: Boolean, val receivedAt: Long = System.currentTimeMillis(), val contestTicket: Boolean = false)
+    val downtime: Boolean, val receivedAt: Long = System.currentTimeMillis(), val contestTicket: Boolean = false, val rewardFull: Boolean? = null)
 class EntryPartyInbox(private val capacity: Int = 32) {
     private val messages = linkedMapOf<String, EntryPartyMessage>()
     private var lastWorld: Any? = null
@@ -46,6 +48,7 @@ class EntryPartyInbox(private val capacity: Int = 32) {
     private val readyAfterOverflow = mutableSetOf<String>()
     val pending get() = messages.isNotEmpty() || overflow
     val pendingKick get() = overflowKick || messages.values.any { it.kickContext }
+    val pendingReward get() = messages.values.any { it.rewardFull == true }
     val pendingDowntime get() = overflowReadiness || messages.values.any { it.downtime }
     fun add(item: EntryPartyMessage) {
         // Transition before enqueue: the first fresh kick can arrive before the world's first tick.
@@ -62,9 +65,10 @@ class EntryPartyInbox(private val capacity: Int = 32) {
             messages[key] = if (kind == ":kick" && previous != null && previous.text != message.text)
                 message.copy(text = "Party > ${item.sender}: kick") else message
         }
-        if (item.downtime) put(":ready", item.copy(kickContext = false, contestTicket = false))
-        if (item.kickContext) put(":kick", item.copy(downtime = false, contestTicket = false))
-        if (item.contestTicket) put(":ticket", item.copy(kickContext = false, downtime = false))
+        if (item.downtime) put(":ready", item.copy(kickContext = false, contestTicket = false, rewardFull = null))
+        if (item.kickContext) put(":kick", item.copy(downtime = false, contestTicket = false, rewardFull = null))
+        if (item.contestTicket) put(":ticket", item.copy(kickContext = false, downtime = false, rewardFull = null))
+        if (item.rewardFull != null) put(":reward", item.copy(kickContext = false, downtime = false, contestTicket = false))
     }
     fun entries() = messages.entries.map { it.key to it.value }
     fun remove(key: String) { messages.remove(key) }
@@ -76,7 +80,7 @@ class EntryPartyInbox(private val capacity: Int = 32) {
     }
     fun transfer() {
         overflowKick = false
-        messages.entries.removeAll { !it.value.downtime }
+        messages.entries.removeAll { !it.value.downtime && it.value.rewardFull == null }
         messages.replaceAll { _, item -> item.copy(world = null, kickContext = false) }
     }
     fun disableDowntime() { messages.entries.removeAll { it.value.downtime }; overflowReadiness = false; readyAfterOverflow.clear() }

@@ -50,13 +50,13 @@ class PartyFinder {
     this.ctx.storage.sql.exec("DELETE FROM finder_budgets WHERE expires<=?", now);
     this.ctx.storage.sql.exec("INSERT INTO finder_budgets VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET count=excluded.count", k, expires, count + 1);
   }
-  save() {
+  save(notify = true) {
     this.version++;
     this.ctx.storage.sql.exec("INSERT INTO finder_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value", JSON.stringify({ ...this.store.snapshot(), version: this.version }));
-    this.broadcast();
+    if (notify) this.broadcast();
   }
   state(self, now) {
-    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version };
+    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version, capabilities: ["socket-join-v1"] };
   }
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
@@ -155,6 +155,26 @@ class PartyFinder {
     }
   }
   webSocketMessage(ws, message) {
+    if (typeof message === "string" && message !== "ping" && message.length <= 4096) {
+      let requestId;
+      try {
+        const body = obj(JSON.parse(message));
+        need(body.type === 'join');
+        requestId = id(body.requestId);
+        const a = ws.deserializeAttachment(), now = Date.now();
+        need(a && a.expires > now, 'unauthorized');
+        const identity = this.ctx.storage.sql.exec("SELECT name,expires FROM finder_names WHERE id=?", a.self).toArray()[0];
+        need(identity && identity.expires > now, 'unauthorized');
+        this.budget('account:' + a.self, 90, 6e4, now);
+        const request = this.store.join(a.self, identity.name, id(body.host), now);
+        this.save(false);
+        try { ws.send(JSON.stringify({type:'join-result',requestId,request,stateVersion:this.version})); }
+        finally { this.broadcast(); }
+      } catch (e) {
+        if (requestId) try { ws.send(JSON.stringify({type:'join-result',requestId,error:e instanceof FinderError ? e.code : 'invalid_request'})); } catch {}
+      }
+      return;
+    }
     if (message === "ping") try {
       const a = ws.deserializeAttachment();
       if (a.expires <= Date.now()) ws.close(1008, "Session expired");

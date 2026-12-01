@@ -40,4 +40,11 @@ class EntryGuardStateTest {
         presence.update(3, true, false, Any(), setOf("self"), setOf("self"), "self")
         assertTrue(presence.ready, "confirmed solo is immediately usable")
     }
+    @Test fun `full rewards hold only outside a run and allow shift override`() {
+        assertTrue(EntryGuardDecision.rewardHold(EntryStage.TORRHUS,false,true))
+        assertFalse(EntryGuardDecision.rewardHold(EntryStage.TORRHUS,false,true,true))
+        assertFalse(EntryGuardDecision.rewardHold(EntryStage.TORRHUS,false,false))
+        assertFalse(EntryGuardDecision.rewardHold(EntryStage.TORRHUS,true,true))
+        assertFalse(EntryGuardDecision.rewardHold(EntryStage.SAFARI,false,true))
+    }
 }

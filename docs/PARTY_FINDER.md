@@ -13,6 +13,8 @@ The primary Finder supports signed profile proof. A real account has authenticat
 
 No stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse and filter listings here. Select **Create / My Party** to choose a mode and Hotspot setting in a separate menu; a successful creation returns to the unfiltered browser. Existing listings can also be updated or removed there.
 
+Join requests use the Finder WebSocket when the server advertises support; otherwise they use the existing HTTP path. If a socket request is unanswered, the HTTP retry uses the same reservation. A real matching invite from the requested host can be accepted while the request is pending or acknowledged, provided the party checks still pass. Automatic commands retain the shared 500 ms spacing.
+
 Listing a party enables automatic invitations for applicants while that listing is active. Clicking **Join** authorizes automatic acceptance only of that host's invitation for the pending request. The finder never leaves another party for you. Pending invitations reserve seats for up to 60 seconds. Listings expire after 120 seconds without refresh. Closing the screen leaves an explicitly active listing/request running; **Remove listing** / **Cancel request** stops it. Disconnect/account changes stop the local session.
 
 After Hypixel confirms the join and a fresh Mod API roster verifies the expected leader, the client selects the listed Safari mode and Hotspot setting. Both Sparkle Warp types select Sparkle Checks mode; their labels identify the intended Doomspiral/Wumpa run. The finder does not enable host warping, Safari entry or other automation, and it does not overwrite run hotspot assignments.

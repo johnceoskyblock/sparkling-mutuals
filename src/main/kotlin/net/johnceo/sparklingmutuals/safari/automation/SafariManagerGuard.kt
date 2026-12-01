@@ -111,16 +111,23 @@ object SafariManagerGuard {
         val contestWaiting = if (stage() == EntryStage.TORRHUS)
             net.johnceo.sparklingmutuals.contest.ContestTracker.contestWaiting() else emptyList()
         val active = activeRun(client)
+        val rewardWaiting = if(stage() == EntryStage.TORRHUS && !active)
+            net.johnceo.sparklingmutuals.contest.TicketRewardReminder.partyWaiting(client) else emptyList()
         val warpContestHold = stage() in setOf(EntryStage.TORRHUS,EntryStage.SAFARI) && !active &&
             net.johnceo.sparklingmutuals.alerts.SparkleWarping.contestPaused(client)
-        val blocked = (warpContestHold || contestWaiting.isNotEmpty()) && !shift || (guard || ConfigManager.downtimeCommand) && EntryGuardDecision.block(stage(),
+        val verifyingReward = stage()==EntryStage.TORRHUS && PartyManager.hasInfo && PartyManager.isLeader(player.uuid.toString()) && SafariPartyInput.pendingReward
+        val rewardBlocked=EntryGuardDecision.rewardHold(stage(),active,rewardWaiting.isNotEmpty() || verifyingReward,shift)
+        val blocked = rewardBlocked || (warpContestHold || contestWaiting.isNotEmpty()) && !shift || (guard || ConfigManager.downtimeCommand) && EntryGuardDecision.block(stage(),
             downtime, guard && kick.active, !guard || presence.ready,
             when (stage()) {
                 EntryStage.TORRHUS -> ConfigManager.downtimeCommand && SafariPartyInput.pendingDowntime
                 EntryStage.SAFARI -> guard && SafariPartyInput.pendingKick
                 else -> SafariPartyInput.pending
             }, shift)
-        val reason = if (contestWaiting.isNotEmpty())
+        val reason = if (rewardWaiting.isNotEmpty())
+            "Waiting for ${rewardWaiting.joinToString(", ") { SafariPartyInput.nameOf(it) ?: if(it==net.johnceo.sparklingmutuals.safari.SafariEntryPresence.normalize(player.uuid.toString())) player.name.string else "party member" }} to claim contest rewards"
+        else if (verifyingReward) "Verifying party member's contest reward status"
+        else if (contestWaiting.isNotEmpty())
             "Waiting for ticket confirmation from ${contestWaiting.joinToString(", ") { SafariPartyInput.nameOf(it) ?: "name loading" }}"
         else if (warpContestHold) "Get Uncommon bracket in contest before entering next run" else when (stage()) {
             EntryStage.TORRHUS -> if (SafariPartyInput.overflowReadiness) "Everyone must say r or Ticket earned! in party chat"
@@ -140,7 +147,7 @@ object SafariManagerGuard {
         val now = System.currentTimeMillis()
         if (blocked && now - messagedAt >= 3000) {
             messagedAt = now
-            val message = if (warpContestHold && contestWaiting.isEmpty()) "[SM] $reason."
+            val message = if (warpContestHold && contestWaiting.isEmpty() && rewardWaiting.isEmpty() && !verifyingReward) "[SM] $reason."
                 else "[SM] Safari: $reason. Hold Shift to enter anyway."
             player.sendSystemMessage(LocalChat.component(message))
         }
@@ -163,6 +170,9 @@ object SafariManagerGuard {
             net.johnceo.sparklingmutuals.alerts.SparkleWarping.contestPaused(client)
         val ticketHold = currentStage == EntryStage.TORRHUS &&
             net.johnceo.sparklingmutuals.contest.ContestTracker.contestWaiting().isNotEmpty()
+        val rewardHold = EntryGuardDecision.rewardHold(currentStage,activeRun(client),
+            net.johnceo.sparklingmutuals.contest.TicketRewardReminder.partyWaiting(client).isNotEmpty() ||
+                (client.player?.uuid?.toString()?.let { PartyManager.hasInfo && PartyManager.isLeader(it) }==true && SafariPartyInput.pendingReward))
         val entryHold = (guard || ConfigManager.downtimeCommand) && EntryGuardDecision.block(currentStage,
             SafariDowntime.entryHold, guard && kick.active, !guard || presence.ready,
             when (currentStage) {
@@ -172,7 +182,7 @@ object SafariManagerGuard {
             })
         return net.johnceo.sparklingmutuals.safari.automation.entry.CjsApproachReadiness.allows(
             inSafariInstance(), PartyManager.hasInfo, presence.ready, SafariPartyInput.pending,
-            guard && kick.active, contestHold || ticketHold || entryHold)
+            guard && kick.active, contestHold || ticketHold || rewardHold || entryHold)
     }
     private fun isManager(client: Minecraft, entity: Entity): Boolean {
         fun named(e: Entity) = SafariRules.strip(e.customName?.string ?: e.name.string).equals("Safari Manager", true)

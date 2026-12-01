@@ -28,6 +28,23 @@ internal class FinderTransport {
  @Volatile private var retryAt=0L
  private val incoming=ArrayBlockingQueue<JsonObject>(16)
  var onState:(JsonObject)->Unit={}
+ private data class SocketJoin(val id:String,val host:String,val expires:Long,val done:(Result<JsonObject>)->Unit)
+ @Volatile private var socketJoinSupported=false
+ private var socketJoin:SocketJoin?=null
+ fun requestJoin(host:String,done:(Result<JsonObject>)->Unit) {
+  val ws=socket
+  if(ws==null || !socketJoinSupported || token.isEmpty() || System.currentTimeMillis()>=tokenUntil || socketJoin!=null){request("/join",JsonObject().apply{addProperty("host",host)},done);return}
+  val id=java.util.UUID.randomUUID().toString().replace("-","")
+  val pending=SocketJoin(id,host,System.currentTimeMillis()+2000,done)
+  socketJoin=pending
+  val message=JsonObject().apply{addProperty("type","join");addProperty("requestId",id);addProperty("host",host)}
+  try { ws.sendText(message.toString(),true).whenComplete { _,error -> if(error!=null)Minecraft.getInstance().execute { if(socketJoin===pending)fallbackJoin(pending) } } } catch (_:Exception) { fallbackJoin(pending) }
+ }
+ private fun fallbackJoin(pending:SocketJoin){
+  if(socketJoin!==pending)return
+  socketJoin=null
+  request("/join",JsonObject().apply{addProperty("host",pending.host)},pending.done)
+ }
  private fun call(path:String,body:JsonObject?,auth:String=""):JsonObject {
   val request=HttpRequest.newBuilder(URI.create(ORIGIN+PREFIX+path)).timeout(Duration.ofSeconds(15))
   if(auth.isNotEmpty())request.header("Authorization","Bearer $auth")
@@ -74,14 +91,31 @@ internal class FinderTransport {
   } }
  }
  fun tick(active:Boolean) {
-  if(!active){socket?.sendClose(1000,"Finder closed");socket=null;return}
-  while(true){val item=incoming.poll() ?: break;onState(item)}
+  if(!active && socketJoin==null){socket?.sendClose(1000,"Finder closed");socket=null;return}
+  while(true){
+   val item=incoming.poll() ?: break
+   if(runCatching{item.get("type")?.asString}.getOrNull()=="join-result") {
+    val pending=socketJoin
+    if(pending!=null && item.get("requestId")?.asString==pending.id){
+     socketJoin=null
+     val error=item.get("error")?.asString
+     val response=runCatching{item.getAsJsonObject("request")}.getOrNull()
+     if(error!=null)pending.done(Result.failure(IllegalStateException(error)))
+     else if(response!=null){item.get("stateVersion")?.let{response.add("stateVersion",it)};pending.done(Result.success(response))}
+     else pending.done(Result.failure(IllegalStateException("invalid_join_response")))
+    }
+   } else {
+    socketJoinSupported=runCatching{item.getAsJsonArray("capabilities")?.any{it.asString=="socket-join-v1"}==true}.getOrDefault(false)
+    onState(item)
+   }
+  }
+  socketJoin?.takeIf{System.currentTimeMillis()>=it.expires}?.let(::fallbackJoin)
   if(socket!=null||connecting||System.currentTimeMillis()<retryAt||token.isEmpty()||System.currentTimeMillis()>=tokenUntil)return
-  connecting=true;retryAt=System.currentTimeMillis()+15000;val epoch=generation
+  connecting=true;retryAt=System.currentTimeMillis()+2000;val epoch=generation
   http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).header("Authorization","Bearer $token")
    .buildAsync(URI.create(ORIGIN.replace("https://","wss://")+PREFIX+"/events"),object:WebSocket.Listener {
     private val buffer=StringBuilder()
-    override fun onOpen(ws:WebSocket){if(epoch!=generation){ws.abort();return};socket=ws;ws.request(1)}
+    override fun onOpen(ws:WebSocket){if(epoch!=generation){ws.abort();return};socketJoinSupported=false;socket=ws;ws.request(1)}
     override fun onText(ws:WebSocket,data:CharSequence,last:Boolean):CompletionStage<*>? {
      if(epoch!=generation||ws!==socket){ws.abort();return null}
      if(buffer.length+data.length>512000){ws.abort();return null};buffer.append(data)
@@ -93,5 +127,5 @@ internal class FinderTransport {
     override fun onError(ws:WebSocket,error:Throwable){if(socket===ws)socket=null}
    }).whenComplete { ws,error -> if(epoch==generation){connecting=false;if(error!=null)socket=null}else ws?.abort() }
  }
- fun reset(){generation++;socket?.abort();socket=null;connecting=false;retryAt=0;incoming.clear();token="";owner="";tokenUntil=0}
+ fun reset(){socketJoin=null;socketJoinSupported=false;generation++;socket?.abort();socket=null;connecting=false;retryAt=0;incoming.clear();token="";owner="";tokenUntil=0}
 }

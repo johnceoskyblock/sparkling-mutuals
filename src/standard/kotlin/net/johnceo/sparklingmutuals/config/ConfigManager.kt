@@ -200,10 +200,7 @@ object ConfigManager {
     var candleHitbox: Boolean
         get() = false
         set(@Suppress("UNUSED_PARAMETER") value) {}
-    // Inert compatibility binding: retired settings cannot enable code in this edition.
-    var holdManagerOnKick: Boolean
-        get() = false
-        set(@Suppress("UNUSED_PARAMETER") value) {}
+    var holdManagerOnKick = true
     var downtimeCommand = true
     var honeyHives = true
     var skillOverflow = true
@@ -236,7 +233,7 @@ object ConfigManager {
         "autoClicker", "autoJoinSkyBlock", "autoParty", "autoPartyOnlineOnly", "autoReconnectHypixel", "autoSelectSafariTicket",
         "candleHitbox", "clearWater", "gemzieGemAutoSelect", "esp.floor.rewards.enabled",
         "hideHauntedPaintings", "hideyhoAutoAccept", "hideyhoInsideOutside", BannerConfig.HIDEYHO_MIGRATION,
-        "holdManagerOnKick", "leechMode", "leechWhitelist", "phantomleafSolver",
+        "leechMode", "leechWhitelist", "phantomleafSolver",
         "repartyDelaySeconds", "safariEntryAutoEnter", "safariTicketPreference", "sparkleWarpMode",
         "warpAlertsEnabled", "warpDelaySeconds", "warpDuo", "warpListRefresh", "waterOpacity", "migration.sparkleWarpTimers22_27"
     )

@@ -96,6 +96,13 @@ object PartyManager {
         return true
     }
 
+    fun sendTrackedPartyChat(client:Minecraft,message:String,guard:()->Boolean,sent:()->Unit,dropped:()->Unit):Boolean {
+        val connection=client.connection ?: return false
+        if(!hasTeammates(client))return false
+        net.johnceo.sparklingmutuals.alerts.AutomatedCommands.sendGuardedParty(connection,message,guard,sent,dropped)
+        return true
+    }
+
     fun isLeader(uuid: String) = roster.isLeader(uuid)
     fun getMembers(): List<String> = roster.members
     fun withLocal(local: String) = roster.withLocal(local)

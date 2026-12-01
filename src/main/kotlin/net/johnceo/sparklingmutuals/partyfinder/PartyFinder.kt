@@ -46,7 +46,7 @@ object PartyFinder {
  private fun call(path:String,body:JsonObject?=null,done:(JsonObject)->Unit={}) {
   if(!validServer(Minecraft.getInstance())){status="Join Hypixel to use Party Finder.";return}
   if(busy)return;busy=true;val requestedEpoch=epoch
-  transport.request(path,body){result->busy=false;if(epoch!=requestedEpoch)return@request;result.onSuccess{it.get("stateVersion")?.asLong?.let{v->stateVersion=maxOf(stateVersion,v)};status="Connected";done(it)}.onFailure{
+  val completion:(Result<JsonObject>)->Unit=completed@{result->busy=false;if(epoch!=requestedEpoch)return@completed;result.onSuccess{it.get("stateVersion")?.asLong?.let{v->stateVersion=maxOf(stateVersion,v)};status="Connected";done(it)}.onFailure{
    status=when(it.message){"finder_not_deployed"->"Party finder backend is not enabled yet.";"rate_limited"->"Slow down; retry shortly."
     "profile_key_unavailable","profile_key_expired"->"Minecraft signing key unavailable. Reconnect and retry."
     "profile_lookup_unavailable","stale_profile"->"Fresh Minecraft profile unavailable. Retry shortly."
@@ -54,6 +54,7 @@ object PartyFinder {
     "invalid_profile_proof","session_unverified"->"Minecraft ownership verification failed; no party listed."
     else->"Party finder: ${it.message?.take(90) ?: "Connection failed"}"}
   }}
+  if(path=="/join" && body!=null)transport.requestJoin(body.get("host").asString,completion) else transport.request(path,body,completion)
  }
  fun refresh(){call("/state",done=::receive)}
  private fun self()=Minecraft.getInstance().player?.uuid?.toString()?.replace("-","")
@@ -143,7 +144,7 @@ object PartyFinder {
   val host=seenInvite
   if(host!=null&&PartyManager.hasInfo&&flow.acceptInvite(host,now,PartyManager.getMembers().isNotEmpty())){
    val expected=flow.pending;val epochAt=epoch
-   AutomatedCommands.sendFinder(client.connection!!,"p accept $host",{epoch==epochAt&&flow.pending==expected&&expected!=null&&expected.expires>System.currentTimeMillis()&&PartyManager.hasInfo&&PartyManager.getMembers().isEmpty()}, dropped={if(flow.pending==expected)flow.notSent()}){status="Joining $host"}
+   AutomatedCommands.sendFinder(client.connection!!,"p accept $host",{epoch==epochAt&&expected!=null&&flow.matchesRequest(expected)&&expected.expires>System.currentTimeMillis()&&PartyManager.hasInfo&&PartyManager.getMembers().isEmpty()}, dropped={if(expected!=null&&flow.matchesRequest(expected))flow.notSent()}){status="Joining $host"}
   }
  }
  private fun currentMembers(client:Minecraft)=client.player?.uuid?.toString()?.let{PartyManager.withLocal(it)}.orEmpty().map{it.replace("-","")}.toSet()

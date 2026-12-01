@@ -10,12 +10,12 @@ Track Miria's contest window, warn while incomplete, and coordinate party readin
 | --- | --- | --- |
 | **Miria contest → Contest tracking** | On | Enables contest tracking and warnings. |
 | **HUDs → HUDs → Safari contest timer** | On | Shows the timer and score without affecting tracking or ticket logic. |
-| **Party contest entry guard** | Full editions only | Holds Torrhus entry while the leader waits for ticket confirmations. |
+| **Party contest entry guard** | On | Holds Torrhus entry while the leader waits for ticket confirmations. |
 | **5 / 3 / 1 minute warning** | See bundled defaults | Selects warning thresholds while below the ticket target. |
 | Warning title/sound | On; `minecraft:block.bell.use`, volume 100 | Local incomplete-contest warning. |
-| **Party → Interactions → Respect !dt requests** | On | Tracks outstanding requests. The leader posts the reason upon returning to Torrhus Canyon. Full builds also hold entry. |
+| **Party → Interactions → Respect !dt requests** | On | Tracks outstanding requests. The leader posts the reason upon returning to Torrhus Canyon. All editions also hold entry. |
 
-Contest controls persist in `config/sparkling-mutuals/sparkling-mutuals-contest.properties`. Downtime and Honeyhive beacons use the main settings file. Full users can hold Shift to bypass the entry hold. Standard displays the notifications and leaves the normal entry interaction available. [Configuration](CONFIG_DEFAULTS.md) · [Honeyhives](HONEYHIVES.md)
+Contest controls persist in `config/sparkling-mutuals/sparkling-mutuals-contest.properties`. Downtime and Honeyhive beacons use the main settings file. All editions allow holding Shift to bypass the entry hold. [Configuration](CONFIG_DEFAULTS.md) · [Honeyhives](HONEYHIVES.md)
 
 ## Implemented behavior
 
@@ -91,8 +91,8 @@ Contest completion, tier, score and warnings are retained in memory per account/
 
 ## Unclaimed reward capacity reminder
 
-All editions warn once at **26 or 27 unclaimed contest awards** and show a persistent **Ticket rewards full—claim your tickets!** panel at **28**. The near-full panel lasts five seconds; entering full also sends one local chat notice. Repeated observations do not spam chat. Claiming enough rewards to drop below 26 rearms the near-full warning; a new transition to full can warn again.
+All editions warn once at **26 or 27 unclaimed contest rewards** and show a persistent full panel at **28**. Miria's `Claim your rewards!` summary establishes the count, including the explicit no-rewards wording. While playing, an observed contest with **at least 50 points** adds one after that contest ends; contest windows are deduplicated and the count never exceeds 28. Counts and pending qualifying observations are saved separately by verified account and profile. A new summary observation corrects the estimate. The mod cannot infer contests played without seeing their score, so reopen the summary to reconcile after using another client or missing observations.
 
-The observer reads the `Claim your rewards!` item in Miria's menu, including its `You have N unclaimed award(s)!` count and reward-summary lore. This is unclaimed contest awards, not owned Safari Tickets. Open Miria's reward summary to establish/refresh the count; after Bulk Claim, return to the summary so its updated count can clear the reminder. Blank/loading slots in `Your Contests` never imply that space was freed. The mod does not open menus, claim rewards, estimate new awards from scores, or query a backend for this feature.
+Recognized `Your Contests` claimable Miria heads and the Bulk Claim button can update the count. The tracker requires a complete menu matching its current baseline before the click and a recognized claim confirmation or stable decrease; loading slots and a click alone do not establish a claim. Bulk Claim is treated as claiming all remaining rewards when its confirmation appears. The mod does not open menus or claim rewards itself. If a menu or confirmation isn't recognized, reopen the summary to refresh the count.
 
-The display is centered near the top of the screen and uses the Miria panel appearance. It respects hidden GUI and is hidden in the HUD editor. Counts are session-memory only and reset on disconnect/account change, observed profile switch, or leaving confirmed Hypixel SkyBlock. A new session requires a fresh menu observation. This prevents another profile's or an old connection's full count from producing a warning; unseen rewards cannot be tracked before a new observation.
+When a party member reaches 28, the mod sends `[SM] Miria rewards full (28/28)` in party chat. A leader running this version holds Safari entry in Torrhus until the member claims rewards and the mod sends `[SM] Miria rewards available`. Reports are accepted only from verified current party members; departure removes their hold. The leader can hold Shift to enter anyway. The mod retries a notice if its queued chat command was dropped. The reminder uses the Miria appearance, respects hidden GUI, and can be moved and resized using its preview in `/sm gui`.

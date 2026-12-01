@@ -53,4 +53,12 @@ class EntryPartyInboxTest {
         inbox.transfer()
         assertFalse(inbox.pendingKick)
     }
+    @Test fun `reward report survives transfer and clear replaces prior report`() {
+        val inbox=EntryPartyInbox();val world=Any()
+        inbox.add(EntryPartyMessage("Party > Friend: [SM] Miria rewards full (28/28)","friend",world,false,false,rewardFull=true))
+        assertEquals(true,inbox.entries().single().second.rewardFull);assertTrue(inbox.pendingReward)
+        inbox.transfer();assertEquals(true,inbox.entries().single().second.rewardFull)
+        inbox.add(EntryPartyMessage("Party > Friend: [SM] Miria rewards available","friend",Any(),false,false,rewardFull=false))
+        assertEquals(false,inbox.entries().single().second.rewardFull);assertFalse(inbox.pendingReward)
+    }
 }

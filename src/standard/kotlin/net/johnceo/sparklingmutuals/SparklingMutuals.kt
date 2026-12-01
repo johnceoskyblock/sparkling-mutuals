@@ -158,7 +158,7 @@ object SparklingMutuals : ModInitializer {
         CapsulePreview.tick(client)
         DoomspiralLottery.tick(client)
         net.johnceo.sparklingmutuals.hud.SafariAlertSequence.tick()
-        net.johnceo.sparklingmutuals.safari.automation.SafariPartyInput.tick(client)
+        net.johnceo.sparklingmutuals.safari.automation.SafariManagerGuard.onClientTick(client)
         SafariDowntime.onClientTick(client)
     }
 
@@ -190,6 +190,7 @@ object SparklingMutuals : ModInitializer {
         SafariEsp.reset()
         SafariDowntime.transfer()
         net.johnceo.sparklingmutuals.safari.automation.SafariPartyInput.disconnect()
+        net.johnceo.sparklingmutuals.safari.automation.SafariManagerGuard.reset()
         SafariIsland.reset()
     }
 

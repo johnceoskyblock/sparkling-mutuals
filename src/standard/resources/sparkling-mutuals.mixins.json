@@ -23,6 +23,8 @@
     "SparklingHoverMixin",
     "PartyNameSuggestionsMixin",
     "SafariParticleMixin",
+    "StandardSafariEntryGuardMixin",
+    "TicketRewardClaimMixin",
     "ShardSaleContainerMixin",
     "ShardSaleScreenBounds"
   ],

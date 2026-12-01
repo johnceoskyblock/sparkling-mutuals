@@ -1,39 +1,183 @@
 package net.johnceo.sparklingmutuals.safari.automation
 
-import net.johnceo.sparklingmutuals.commands.PartyChat
+import net.johnceo.sparklingmutuals.compat.*
+import net.johnceo.sparklingmutuals.LocalChat
 import net.johnceo.sparklingmutuals.config.BannerConfig
 import net.johnceo.sparklingmutuals.hud.BannerKind
 import net.johnceo.sparklingmutuals.hud.SafariBanners
-import net.johnceo.sparklingmutuals.safari.SafariAreaMap
-import net.johnceo.sparklingmutuals.safari.SafariAssist
-import net.johnceo.sparklingmutuals.safari.SafariEntryRunState
-import net.johnceo.sparklingmutuals.safari.SafariIsland
+import net.johnceo.sparklingmutuals.commands.PartyChat
+import net.johnceo.sparklingmutuals.config.ConfigManager
+import net.johnceo.sparklingmutuals.party.PartyManager
+import net.johnceo.sparklingmutuals.safari.*
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.world.InteractionHand
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.player.Player
+import net.minecraft.world.inventory.ContainerInput
+import net.minecraft.world.inventory.Slot
+import net.minecraft.world.item.Items
+import org.slf4j.LoggerFactory
 
-/** Tracks run presence and party kick reports for chat and HUDs. */
+/** The same decision runs before every Manager, ticket and entry-menu packet boundary. */
 object SafariManagerGuard {
+    private val logger = LoggerFactory.getLogger("sparkling-mutuals/entry-guard")
+    private val presence = SafariEntryPresence()
     private val runState = SafariEntryRunState()
-    private val kickReport = Regex(
-        """^(?:kick(?:ed)?[.!]*|.*\b(?:got|was|were|been) kicked\b.*|.*\bkicked from (?:the )?(?:safari|run|instance)\b.*)$""",
-        RegexOption.IGNORE_CASE,
-    )
-
+    private val kick = EntryKickHold()
+    private val managerTargets = EntryManagerTargets()
+    private var requestedRosterAt = 0L
+    private var messagedAt = 0L
+    private var lastDecision = ""
     fun activeRun(client: Minecraft): Boolean {
         val player = client.player ?: return false
         return runState.active(client.level, SafariIsland.onIsland, SafariAssist.location,
             SafariAreaMap.areaAt(player.x, player.y, player.z))
     }
-
-    fun inSafariInstance() = SafariIsland.onIsland
-    fun tracksKickReports() = BannerConfig.enabled && BannerConfig.options.getValue(BannerKind.PARTY_KICKED).enabled
-    fun isKickReport(body: String) = kickReport.matches(body.trim())
-
-    fun partyKick(chat: PartyChat, receivedAt: Long) {
-        val client = Minecraft.getInstance()
-        if (!tracksKickReports() || !inSafariInstance() || chat.sender.equals(client.player?.name?.string, true)) return
-        if (System.currentTimeMillis() - receivedAt !in 0..10_000) return
-        SafariBanners.fire(BannerKind.PARTY_KICKED, player = chat.sender)
+    private fun stage() = when {
+        SafariIsland.onIsland -> EntryStage.SAFARI
+        SafariIsland.currentMode.equals("foraging_3", true) -> EntryStage.TORRHUS
+        SafariIsland.currentMode == null -> EntryStage.UNKNOWN
+        else -> EntryStage.OTHER
     }
-
-    fun debug() = listOf("Safari kick alerts: enabled=${tracksKickReports()} inSafari=${inSafariInstance()}")
+    fun inSafariInstance() = stage() == EntryStage.SAFARI
+    fun onClientTick(client: Minecraft) {
+        SafariPartyInput.tick(client)
+        if (!ConfigManager.holdManagerOnKick) kick.reset()
+        val player = client.player ?: return
+        val connection = client.connection ?: return
+        val now = System.currentTimeMillis()
+        val safari = inSafariInstance()
+        if (safari && ConfigManager.holdManagerOnKick && !PartyManager.hasInfo && now - requestedRosterAt > 5000) {
+            requestedRosterAt = now; PartyManager.requestPartyInfo()
+        }
+        val roster = PartyManager.withLocal(player.uuid.toString())
+        val present = connection.listedOnlinePlayers.mapTo(HashSet()) { it.profile.id.toString() }
+        presence.update(now, safari, false, client.level, roster, present, player.uuid.toString())
+        kick.observe(client.level)
+    }
+    private val kickReport = Regex("""^(?:kick(?:ed)?[.!]*|.*\b(?:got|was|were|been) kicked\b.*|.*\bkicked from (?:the )?(?:safari|run|instance)\b.*)$""",RegexOption.IGNORE_CASE)
+    fun tracksKickReports() = ConfigManager.holdManagerOnKick || (BannerConfig.enabled && BannerConfig.options.getValue(BannerKind.PARTY_KICKED).enabled)
+    fun isKickReport(body: String) = kickReport.matches(body.trim())
+    fun callsKick(text: String) = PartyChat.parse(text)?.body?.let(::isKickReport) == true
+    /** Sender identity is verified before this callback. */
+    fun partyKick(chat: PartyChat, receivedAt: Long = System.currentTimeMillis()) {
+        val client=Minecraft.getInstance()
+        if(!inSafariInstance() || !isKickReport(chat.body) || chat.sender.equals(client.player?.name?.string,true))return
+        if(System.currentTimeMillis()-receivedAt !in 0..10_000)return
+        if(ConfigManager.holdManagerOnKick)kick.report(client.level,receivedAt)
+        if(BannerConfig.enabled && BannerConfig.options.getValue(BannerKind.PARTY_KICKED).enabled)
+            SafariBanners.fire(BannerKind.PARTY_KICKED,player=chat.sender)
+    }
+    fun reset() { messagedAt = 0; requestedRosterAt = 0; lastDecision = ""; presence.reset(); runState.reset(); kick.reset(); managerTargets.reset() }
+    fun entryItem(title: String, nameTag: Boolean, playerInventory: Boolean) =
+        SafariRules.strip(title).trim().equals("Critter Safari Entry", true) && nameTag && !playerInventory
+    private fun entrySlot(containerId: Int, slotId: Int): Slot? {
+        val client = Minecraft.getInstance()
+        val player = client.player ?: return null
+        val screen = client.smScreen as? AbstractContainerScreen<*> ?: return null
+        val menu = player.containerMenu
+        if (menu.containerId != containerId) return null
+        val slot = menu.slots.getOrNull(slotId) ?: return null
+        return slot.takeIf { entryItem(screen.title.string, it.item.`is`(Items.NAME_TAG), it.container === player.inventory) }
+    }
+    internal fun ticketInput(input: ContainerInput, shift: Boolean, entry: Boolean): ContainerInput =
+        if (shift && entry && input == ContainerInput.QUICK_MOVE) ContainerInput.PICKUP else input
+    fun entryInput(input: ContainerInput, containerId: Int, slotId: Int): ContainerInput =
+        ticketInput(input, shiftDown(Minecraft.getInstance()), entrySlot(containerId, slotId) != null)
+    fun shouldBlockEntry(containerId: Int, slotId: Int): Boolean {
+        val slot = entrySlot(containerId, slotId) ?: return false
+        val blocked = blocks(Minecraft.getInstance(), "entry menu")
+        if (!blocked) SafariTracking.ticketSelected(slot.item.hoverName.string)
+        return blocked
+    }
+    fun shouldBlockTicket(player: Player, hand: InteractionHand): Boolean {
+        val client = Minecraft.getInstance()
+        if (player !== client.player) return false
+        val name = SafariRules.strip(player.getItemInHand(hand).hoverName.string)
+        if (!name.contains("Critter Safari Ticket", true)) return false
+        val blocked = blocks(client, "ticket $hand")
+        if (!blocked) SafariTracking.ticketSelected(name)
+        return blocked
+    }
+    fun shouldBlock(entity: Entity?): Boolean {
+        val client = Minecraft.getInstance()
+        if (entity == null || !isManager(client, entity)) return false
+        val blocked = blocks(client, "manager ${entity.id}")
+        if (!blocked) SafariTicketSelect.managerClicked(client)
+        return blocked
+    }
+    private fun blocks(client: Minecraft, route: String): Boolean {
+        val player = client.player ?: return false
+        onClientTick(client)
+        val guard = ConfigManager.holdManagerOnKick
+        val downtime = SafariDowntime.entryHold
+        val shift = shiftDown(client)
+        if (shift) net.johnceo.sparklingmutuals.contest.ContestTracker.bypassPartyContest()
+        val contestWaiting = if (stage() == EntryStage.TORRHUS)
+            net.johnceo.sparklingmutuals.contest.ContestTracker.contestWaiting() else emptyList()
+        val active = activeRun(client)
+        val rewardWaiting = if(stage() == EntryStage.TORRHUS && !active)
+            net.johnceo.sparklingmutuals.contest.TicketRewardReminder.partyWaiting(client) else emptyList()
+        val warpContestHold = false // Sparkle Warping is not part of Standard.
+        val verifyingReward = stage()==EntryStage.TORRHUS && PartyManager.hasInfo && PartyManager.isLeader(player.uuid.toString()) && SafariPartyInput.pendingReward
+        val rewardBlocked=EntryGuardDecision.rewardHold(stage(),active,rewardWaiting.isNotEmpty() || verifyingReward,shift)
+        val blocked = rewardBlocked || (warpContestHold || contestWaiting.isNotEmpty()) && !shift || (guard || ConfigManager.downtimeCommand) && EntryGuardDecision.block(stage(),
+            downtime, guard && kick.active, !guard || presence.ready,
+            when (stage()) {
+                EntryStage.TORRHUS -> ConfigManager.downtimeCommand && SafariPartyInput.pendingDowntime
+                EntryStage.SAFARI -> guard && SafariPartyInput.pendingKick
+                else -> SafariPartyInput.pending
+            }, shift)
+        val reason = if (rewardWaiting.isNotEmpty())
+            "Waiting for ${rewardWaiting.joinToString(", ") { SafariPartyInput.nameOf(it) ?: if(it==net.johnceo.sparklingmutuals.safari.SafariEntryPresence.normalize(player.uuid.toString())) player.name.string else "party member" }} to claim contest rewards"
+        else if (verifyingReward) "Verifying party member's contest reward status"
+        else if (contestWaiting.isNotEmpty())
+            "Waiting for ticket confirmation from ${contestWaiting.joinToString(", ") { SafariPartyInput.nameOf(it) ?: "name loading" }}"
+        else if (warpContestHold) "Get Uncommon bracket in contest before entering next run" else when (stage()) {
+            EntryStage.TORRHUS -> if (SafariPartyInput.overflowReadiness) "Everyone must say r or Ticket earned! in party chat"
+                else if (SafariPartyInput.pendingDowntime) "Checking party readiness" else "Waiting for ${SafariDowntime.waitingFor()}"
+            EntryStage.UNKNOWN -> "Waiting for server info"
+            else -> when {
+                !PartyManager.hasInfo -> "Loading party members"
+                !presence.ready -> missingMessage(presence.missing, SafariPartyInput::nameOf)
+                kick.active -> "Kick reported; waiting 2 seconds"
+                else -> "Waiting for party readiness"
+            }
+        }
+        val detail = "$route: blocked=$blocked stage=${stage()} run=$active guard=$guard downtime=$downtime " +
+            "rosterKnown=${PartyManager.hasInfo} presenceReady=${presence.ready} missing=${presence.missing} " +
+            "kick=${kick.active} identityPending=${SafariPartyInput.pending} reason=$reason"
+        if (detail != lastDecision) { logger.info(detail); lastDecision = detail }
+        val now = System.currentTimeMillis()
+        if (blocked && now - messagedAt >= 3000) {
+            messagedAt = now
+            val message = if (warpContestHold && contestWaiting.isEmpty() && rewardWaiting.isEmpty() && !verifyingReward) "[SM] $reason."
+                else "[SM] Safari: $reason. Hold Shift to enter anyway."
+            player.sendSystemMessage(LocalChat.component(message))
+        }
+        return blocked
+    }
+    internal fun missingMessage(missing: Set<String>, nameOf: (String) -> String?): String {
+        if (missing.isEmpty()) return "Waiting for the party to load"
+        val names = missing.map { nameOf(it) ?: "name loading" }.sortedBy { it.lowercase() }
+        return "${missing.size} missing: ${names.joinToString(", ")}"
+    }
+    fun debug() = listOf("Entry guard: stage=${stage()} setting=${ConfigManager.holdManagerOnKick} " +
+        "downtime=${ConfigManager.downtimeCommand} holders=${SafariDowntime.holders()} rosterKnown=${PartyManager.hasInfo} " +
+        "ready=${presence.ready} missing=${presence.missing} kick=${kick.active} identityPending=${SafariPartyInput.pending}", lastDecision)
+    private fun isManager(client: Minecraft, entity: Entity): Boolean {
+        fun named(e: Entity) = SafariRules.strip(e.customName?.string ?: e.name.string).equals("Safari Manager", true)
+        val world = client.level ?: return false
+        val partyPlayer = entity is Player && (entity === client.player ||
+            PartyManager.withLocal(client.player?.uuid?.toString().orEmpty())?.any {
+                SafariEntryPresence.normalize(it) == SafariEntryPresence.normalize(entity.uuid.toString())
+            } == true)
+        val proxy = entity is Player || entity is net.minecraft.world.entity.decoration.ArmorStand ||
+            entity.type.toShortString() in setOf("interaction", "text_display")
+        val labels = world.entitiesForRendering().filter { !it.isRemoved && world.getEntity(it.id) === it && named(it) }
+            .map { Triple(it.x, it.y, it.z) }.toList()
+        return managerTargets.recognize(world, entity.uuid.toString(), proxy, entity.x, entity.y, entity.z,
+            named(entity), partyPlayer, labels)
+    }
 }

@@ -16,7 +16,7 @@ import net.johnceo.sparklingmutuals.safari.completion.SafariPersonalBests
 
 data class PartyChat(val sender: String, val body: String) {
     companion object {
-        private val envelope = Regex("""^Party\s*>\s*(?:\[[^\]]+]\s*)*([A-Za-z0-9_]{1,16}):\s*(.*)$""")
+        private val envelope = Regex("""^Party\s*>\s*(?:♲\s+)?(?:\[[^\]]+]\s*)*([A-Za-z0-9_]{1,16}):\s*(.*)$""")
         fun parse(text: String): PartyChat? {
             val match = envelope.matchEntire(text.replace(Regex("§."), "").trim()) ?: return null
             return PartyChat(match.groupValues[1], match.groupValues[2].trim())
