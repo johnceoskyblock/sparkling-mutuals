@@ -188,7 +188,8 @@ class SafariSettings {
         }
         @JvmField @ConfigOption(name = "Track Miria's contest", desc = "Track your score, bracket and ticket progress.")
         @ConfigEditorBoolean var enabled = ContestConfig.trackContest
-        var autoContestDowntime = ContestConfig.autoContestDowntime
+        @JvmField @ConfigOption(name = "Party contest entry guard", desc = "As party leader, wait for everyone to confirm their ticket in chat before entering Safari. Hold Shift to bypass for this contest.")
+        @ConfigEditorBoolean var autoContestDowntime = ContestConfig.autoContestDowntime
         @JvmField @ConfigOption(name = "Honeyhive beacons", desc = "Mark ready hives until you reach your ticket target.")
         @ConfigEditorBoolean var honeyHives = ConfigManager.honeyHives
         @JvmField val warning = Warning()
@@ -249,7 +250,7 @@ class SafariSettings {
     class Safari {
         @JvmField @ConfigOption(name = "Safari re-entry cooldown", desc = "Show the 30-second wait after a failed attempt to rejoin the instance.")
         @Accordion val entryCooldown = HudOptions(ConfigManager.safariEntryCooldown,"entry_cooldown")
-        val entry = SafariEntrySettings()
+        @JvmField @ConfigOption(name = "Safari entry", desc = "") @Accordion val entry = SafariEntrySettings()
         @JvmField @ConfigOption(name = "Sparkling detection and alerts", desc = "") @Accordion val alerts = Alerts()
         @JvmField @ConfigOption(name = "Capture tools", desc = "") @Accordion val capture = SafariCaptureSettings()
         val interactions = SafariInteractionSettings()
@@ -314,7 +315,8 @@ class SafariSettings {
             set(value) { alerts.announce = value }
     }
     class SafariEntrySettings {
-        var holdManagerOnKick = ConfigManager.holdManagerOnKick
+        @JvmField @ConfigOption(name = "Wait for party before entry", desc = "Block entry while party members are missing or a kick is being handled. Hold Shift to bypass.")
+        @ConfigEditorBoolean var holdManagerOnKick = ConfigManager.holdManagerOnKick
         var autoSelectTicket = ConfigManager.autoSelectSafariTicket
         var ticketPreference = ConfigManager.safariTicketPreference
     }

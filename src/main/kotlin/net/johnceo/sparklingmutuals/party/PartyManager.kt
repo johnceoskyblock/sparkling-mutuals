@@ -17,7 +17,8 @@ object PartyManager {
         private set
     val hasInfo get() = roster.known
     val continuity get() = roster.continuity
-    private val callbacks = mutableListOf<() -> Unit>()
+    private data class PendingLookup(val quietWhenSolo: Boolean, val onUpdated: () -> Unit)
+    private val callbacks = mutableListOf<PendingLookup>()
     private var requestedAt = 0L
     private var refreshAgain = false
 
@@ -51,7 +52,7 @@ object PartyManager {
                     revision++
                     val ready = callbacks.toList()
                     callbacks.clear()
-                    ready.forEach { it() }
+                    ready.forEach { it.onUpdated() }
                 }
             }
         }
@@ -63,11 +64,11 @@ object PartyManager {
         HypixelNetworking.sendPartyInfoC2SPacket(2)
     }
 
-    fun refreshPartyInfo(onUpdated: () -> Unit) {
-        callbacks.add(onUpdated)
+    fun refreshPartyInfo(quietWhenSolo: Boolean = false, onUpdated: () -> Unit) {
+        callbacks.add(PendingLookup(quietWhenSolo, onUpdated))
         requestPartyInfo()
     }
-    fun withPartyInfo(onReady: () -> Unit) { if (hasInfo) onReady() else refreshPartyInfo(onReady) }
+    fun withPartyInfo(onReady: () -> Unit) { if (hasInfo) onReady() else refreshPartyInfo(onUpdated = onReady) }
 
     fun onClientTick(client: Minecraft) {
         PersonalBestPlayers.tick(client)
@@ -76,7 +77,7 @@ object PartyManager {
         if (requestedAt != 0L && System.currentTimeMillis() - requestedAt > 5000) {
             requestedAt = 0
             refreshAgain = false
-            if (callbacks.isNotEmpty()) client.player?.sendSystemMessage(
+            if (callbacks.any { roster.shouldNotifyLookupTimeout(it.quietWhenSolo) }) client.player?.sendSystemMessage(
                 LocalChat.component("[SM] Party lookup timed out. Try again."))
             callbacks.clear()
         }
@@ -92,6 +93,13 @@ object PartyManager {
         val connection = client.connection ?: return false
         if (!hasTeammates(client)) return false
         net.johnceo.sparklingmutuals.alerts.AutomatedCommands.send(connection,"pc $message")
+        return true
+    }
+
+    fun sendTrackedPartyChat(client:Minecraft,message:String,guard:()->Boolean,sent:()->Unit,dropped:()->Unit):Boolean {
+        val connection=client.connection ?: return false
+        if(!hasTeammates(client))return false
+        net.johnceo.sparklingmutuals.alerts.AutomatedCommands.sendGuardedParty(connection,message,guard,sent,dropped)
         return true
     }
 

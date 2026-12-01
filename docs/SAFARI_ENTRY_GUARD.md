@@ -2,9 +2,9 @@
 
 ## Purpose
 
-In **Full** and **Full No Auto Update**, the entry guard blocks recognized Safari entry interactions while party readiness or presence is unresolved. The separately configurable ticket-selection helper can finish a manually initiated Manager interaction and observes the same guard. [Contest and downtime](CONTEST_DOWNTIME.md) owns request and readiness parsing.
+In **all editions**, the entry guard blocks recognized Safari entry interactions while party readiness or presence is unresolved. In Full editions, the separately configurable ticket-selection helper can finish a manually initiated Manager interaction and observes the same guard. [Contest and downtime](CONTEST_DOWNTIME.md) owns request and readiness parsing.
 
-In **Standard**, Safari entry proceeds normally. The **Party member kicked** banner reports a teammate's kick message, and **Respect !dt requests** allows the party leader to announce outstanding requests when returning to Torrhus Canyon. The Safari re-entry cooldown display is available in all editions. [Banner settings](BANNERS.md)
+The **Party member kicked** banner reports a teammate's kick message, and **Respect !dt requests** allows the party leader to announce outstanding requests when returning to Torrhus Canyon. The Safari re-entry cooldown display is available in all editions. [Banner settings](BANNERS.md)
 
 ## Controls and defaults
 
@@ -23,7 +23,7 @@ Each saved switch controls its own blockers. **Hold either physical Shift key** 
 
 ## Optional ticket auto-selection
 
-**Safari helpers → Safari entry → Auto-select Safari ticket** is on by default. Directly below it, **Preferred ticket** offers **First Class** or **Basic** (fresh-install preference; existing choices are preserved). Only inside the actual Safari island (coordinates plus current Safari area evidence, or `safari` mode while sidebar data is absent), for a verified non-leader in a party, the helper detects the exact `Critter Safari Entry` menu and all four ticket controls. It chooses the preferred available tier: First Class → Premium → Economy → Basic, or Basic → Economy → Premium → First Class. Existing saved off choices are preserved.
+In Full editions, **Safari helpers → Safari entry → Auto-select Safari ticket** is on by default. Directly below it, **Preferred ticket** offers **First Class** or **Basic** (fresh-install preference; existing choices are preserved). Only inside the actual Safari island (coordinates plus current Safari area evidence, or `safari` mode while sidebar data is absent), for a verified non-leader in a party, the helper detects the exact `Critter Safari Entry` menu and all four ticket controls. It chooses the preferred available tier: First Class → Premium → Economy → Basic, or Basic → Economy → Premium → First Class. Existing saved off choices are preserved.
 
 Availability comes from menu lore counts or explicit usable/unavailable text, not guessed API balances or item stack counts. Unknown availability waits rather than spending another ticket. A short menu-loading delay precedes selection. While auto-selection is handling the menu, its contents/background are hidden and mouse clicks are ignored; the actual server menu stays open for the normal guarded selection. The menu becomes visible if entry is blocked, all tiers are unavailable, or loading/selection takes more than two seconds. Escape remains available. Every automated selection calls the normal guard and container-input path; readiness/presence blocks continue to hold selection unless Shift is physically held. The helper clicks at most once per opened menu. A new world/connection resets menu state. Selection and screen hiding share the Safari-island gate, with no chat trigger or 15-second arm timeout. A manual click after the menu becomes visible cancels automation for that menu. On Torrhus Canyon, other islands, or unknown location, the menu stays visible and accepts normal manual clicks through the existing entry guard. It does not initiate Manager interactions or spend tickets for party leaders/solo players.
 

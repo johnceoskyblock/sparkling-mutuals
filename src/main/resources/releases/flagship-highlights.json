@@ -1,4 +1,10 @@
 {
+  "5.1.0": [
+    {"audience":"shared", "title":"Safari Party Finder", "details":"Open /sm partyfinder or Party → Interactions to browse or list a Safari party. Choose a mode and Hotspot setting. Confirmed joins apply the listing’s mode and can show new teammates’ Safari cards."},
+    {"audience":"shared", "title":"Miria reward tracking", "details":"Check Miria’s reward summary to start tracking. Observed contests with at least 50 points count after they end. Move and resize the warning in /sm gui. At 28 unclaimed rewards, the mod alerts the party and the leader’s entry guard holds the next run."},
+    {"audience":"standard", "title":"Safari entry guards", "details":"Standard now includes the readiness, kick, downtime, contest-ticket, and full-reward entry guards."},
+    {"audience":"updater", "title":"Choose your update channel", "details":"Full defaults to Normal Release. Choose Beta Release on the update page to also receive beta builds. The channel is saved separately from Auto Update."}
+  ],
   "5.0.5-beta.1": [
     {"audience":"shared", "title":"Safari Party Finder preview", "details":"Browse and create Safari parties with /sm partyfinder or Party → Interactions. Choose Hotspot and a Safari mode. Finder is enabled on our primary backend; this experimental beta still needs real two-account gameplay testing."},
     {"audience":"shared", "title":"Joining-player Safari cards", "details":"Finder parties can show each newly confirmed member's /sparkling card in local chat. Show joining player's Safari card defaults on under Party → Interactions."},

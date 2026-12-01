@@ -56,4 +56,16 @@ class FinderFlowTest {
   assertNull(FinderFlow.inviter("Party > Troll: Host has invited you to join their party!"))
   assertNull(FinderFlow.joinedHost("Guild > Troll: You have joined Host's party!"))
  }
+ @Test fun `matching active pending request can accept actual invite before acknowledgement`() {
+  val f=FinderFlow();f.request(FinderRequest("r","host","guest","Guest",1000,"pending","unique",false,"Host"))
+  assertFalse(f.acceptInvite("Other",10,false));assertFalse(f.acceptInvite("Host",10,true))
+  assertTrue(f.acceptInvite("Host",10,false));assertFalse(f.acceptInvite("Host",11,false))
+ }
+ @Test fun `acknowledgement does not invalidate the queued accepted request`() {
+  val f=FinderFlow();val pending=FinderRequest("r","host","guest","Guest",1000,"pending","unique",true,"Host")
+  f.request(pending);assertTrue(f.acceptInvite("Host",10,false))
+  f.request(pending.copy(status="invited"));assertTrue(f.matchesRequest(pending))
+  f.request(pending.copy(host="other"));assertFalse(f.matchesRequest(pending))
+  f.reset();assertFalse(f.matchesRequest(pending))
+ }
 }

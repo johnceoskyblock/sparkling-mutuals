@@ -116,6 +116,17 @@ class LegitAutomationTest {
         settings.banner.apply()
         ConfigManager.saveSettings()
         ConfigManager.init(root)
+        ConfigManager.holdManagerOnKick=false
         assertFalse(guard.tracksKickReports())
+    }
+    @Test fun `Standard supports configurable entry holds and contest guard`() {
+        ConfigManager.init(root);ContestConfig.init(root)
+        ConfigManager.holdManagerOnKick=true
+        assertTrue(ConfigManager.holdManagerOnKick)
+        val catalog=SettingsCatalog(SafariSettings())
+        assertTrue(catalog.search("Wait for party before entry").isNotEmpty())
+        assertTrue(catalog.search("Party contest entry guard").isNotEmpty())
+        assertTrue(net.johnceo.sparklingmutuals.safari.automation.SafariManagerGuard.entryItem("Critter Safari Entry",true,false))
+        assertFalse(net.johnceo.sparklingmutuals.safari.automation.SafariManagerGuard.entryItem("Other",true,false))
     }
 }

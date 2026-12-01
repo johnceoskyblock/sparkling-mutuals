@@ -71,6 +71,12 @@ object HoneyHives {
         } else if (text.startsWith("QUEEN BEE!")) logger.info("Unmatched Queen Bee refill: scope={} text={}", scope, text)
     }
 
+    /** Accept the same verified profile response when another listener consumes it. */
+    internal fun confirmProfile(client: Minecraft, selected: String) {
+        profile = selected
+        updateScope(client)
+    }
+
     private fun clicked(player: Player, world: Level, pos: BlockPos) {
         val client = Minecraft.getInstance()
         if (!ConfigManager.honeyHives || !onTorrhus || !world.isClientSide || player !== client.player ||

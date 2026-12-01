@@ -8,6 +8,8 @@ class TicketRewardCapacity {
     var count: Int? = null
         private set
     private var warnedNear = false
+    var lastContest: Long = -1
+        private set
 
     fun observe(value: Int?): Level? {
         if (value == null || value < 0) return null
@@ -26,7 +28,17 @@ class TicketRewardCapacity {
         return null
     }
 
-    fun reset() { count = null; level = Level.NONE; warnedNear = false }
+    fun finishContest(window: Long, score: Int): Level? {
+        if (window < 0 || window <= lastContest || score < 0) return null
+        lastContest = window
+        val current = count ?: return null
+        return if (score >= 50) observe((current + 1).coerceAtMost(28)) else null
+    }
+    fun restore(value: Int, last: Long) {
+        if (value !in 0..28 || last < -1) return
+        observe(value); lastContest = last
+    }
+    fun reset() { count = null; level = Level.NONE; warnedNear = false; lastContest = -1 }
 
     companion object {
         private val formatting = Regex("§[0-9a-fk-or]", RegexOption.IGNORE_CASE)
@@ -37,6 +49,9 @@ class TicketRewardCapacity {
             val lines = lore.map(::clean)
             if ("Previous contests" !in lines || lines.none { it.startsWith("Daily Bonus claimed:") }) return null
             val evidence = lines.mapNotNull { awards.matchEntire(it)?.groupValues?.get(1) }
+            val empty=lines.count { it == "You don't have any rewards to claim!" }
+            if(empty==1 && evidence.isEmpty())return 0
+            if(empty!=0)return null
             return evidence.singleOrNull()?.toIntOrNull()
         }
     }

@@ -18,6 +18,14 @@ const state=a=>call('/state',undefined,a.token).then(r=>r.json());
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn){for(let i=0;i<100;i++){if(fn())return;await pause(20)}throw Error('Socket update timeout')}
 try{
+ await test('profile-key method issues isolated bounded challenges and consumes failed finishes once',async()=>{
+  const start=await call('/auth/start',{method:'profile-key-v1'});assert.equal(start.status,200);
+  const challenge=await start.json();assert.match(challenge.challengeId,/^[0-9a-f]{32}$/);assert.match(challenge.nonce,/^[0-9a-f]{64}$/);
+  const body={challengeId:challenge.challengeId};
+  assert.equal((await (await call('/auth/profile',body)).json()).error,'invalid_profile_proof');
+  assert.equal((await (await call('/auth/profile',body)).json()).error,'challenge_expired');
+  assert.equal((await call('/auth/start',{method:'unknown'})).status,400);
+ });
  await test('feature gate leaves existing primary healthy',async()=>{const disabled=make(false);try{assert.equal((await call('/auth/start',{},'',disabled)).status,503);assert.equal((await disabled.dispatchFetch(origin+'/v1/health')).status,200);const response=await disabled.dispatchFetch(origin+'/v1/auth/uuid/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uuid:'e'.repeat(32)})});assert.equal(response.status,200)}finally{await disabled.dispose()}});
  await test('verified challenge is consumed once and canonical identity owns listing',async()=>{const a=await actor();assert.equal((await call('/auth/finish',{name:a.name,serverId:a.serverId})).status,400);const r=await call('/publish',{mode:'unique',hotspot:true,members:[a.self],name:'Imposter',self:'f'.repeat(32)},a.token);assert.equal(r.status,200);assert.equal((await r.json()).name,a.name);await call('/remove',{},a.token)});
  await test('failed name proof consumes its challenge too',async()=>{const {serverId}=await (await call('/auth/start',{})).json();assert.equal((await call('/auth/finish',{name:'Mismatch',serverId})).status,400);assert.equal((await call('/auth/finish',{name:'User99',serverId})).status,400)});
@@ -29,6 +37,21 @@ try{
  await test('listing edits invalidate requests and roster refresh consumes joined seats',async()=>{const a=await actor(),b=await actor();await publish(a);await call('/join',{host:a.self},b.token);await publish(a,'warp_doom');assert.equal((await state(b)).requests.length,0);await call('/join',{host:a.self},b.token);await publish(a,'warp_doom',[a.self,b.self]);assert.equal((await state(b)).requests.length,0);await call('/remove',{},a.token)});
  await test('streamed bodies are bounded and malformed drafts rejected',async()=>{const a=await actor();assert.equal((await mf.dispatchFetch(base+'/publish',{method:'POST',headers:{Authorization:'Bearer '+a.token},body:' '.repeat(5000)})).status,400);assert.equal((await call('/publish',{mode:'p kick',hotspot:true,members:[a.self]},a.token)).status,400);assert.equal((await call('/publish',{mode:'unique',hotspot:true,members:[a.self,a.self]},a.token)).status,400)});
  await test('mutation replies and snapshots keep monotonic versions',async()=>{const a=await actor(),b=await actor();const p=await (await publish(a)).json();const j=await (await call('/join',{host:a.self},b.token)).json();assert.ok(j.stateVersion>p.stateVersion);assert.equal((await state(b)).version,j.stateVersion);await call('/remove',{},a.token)});
+ await test('socket join reserves and delivers the same result to guest and host',async()=>{
+  const host=await actor(),guest=await actor(),hostFrames=[],guestFrames=[];await publish(host);
+  assert.ok((await state(guest)).capabilities.includes('socket-join-v1'));
+  for(const [a,frames] of [[host,hostFrames],[guest,guestFrames]]){const response=await mf.dispatchFetch(base+'/events',{headers:{Upgrade:'websocket',Authorization:'Bearer '+a.token}});assert.equal(response.status,101);const ws=response.webSocket;ws.addEventListener('message',e=>frames.push(JSON.parse(e.data)));ws.accept();sockets.push(ws);a.ws=ws}
+  guest.ws.send(JSON.stringify({type:'join',requestId:'a'.repeat(32),host:host.self}));
+  await until(()=>guestFrames.some(f=>f.type==='join-result'));
+  const result=guestFrames.find(f=>f.type==='join-result');assert.equal(result.requestId,'a'.repeat(32));assert.equal(result.request.host,host.self);
+  await until(()=>hostFrames.some(f=>f.requests?.some(r=>r.guest===guest.self)));
+  const retry=await (await call('/join',{host:host.self},guest.token)).json();
+  assert.equal(retry.id,result.request.id);assert.equal((await state(guest)).requests.length,1);
+  guest.ws.send(JSON.stringify({type:'join',requestId:'b'.repeat(32),host:guest.self}));
+  await until(()=>guestFrames.some(f=>f.type==='join-result' && f.requestId==='b'.repeat(32)));
+  assert.ok(guestFrames.find(f=>f.requestId==='b'.repeat(32)).error);
+  await call('/cancel',{request:result.request.id},guest.token);await call('/remove',{},host.token);
+ });
  await test('authenticated Finder events replace the server socket without losing its listing',async()=>{
   const a=await actor(),b=await actor(),frames=[];
   const first=await mf.dispatchFetch(base+'/events',{headers:{Upgrade:'websocket',Authorization:'Bearer '+a.token}});

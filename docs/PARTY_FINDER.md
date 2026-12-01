@@ -2,12 +2,18 @@
 
 Open `/sm partyfinder` or **Party → Interactions → Safari Party Finder**. Available in Standard, Full and Full No Auto Update. All editions share one SM listing pool, separate from SBO.
 
+The command queues the screen opening until chat submission finishes. The settings button opens it directly and keeps the settings page as its Back destination.
+
+The primary Finder supports signed profile proof. A real account has authenticated in an isolated test; live Hypixel listing and multi-player behavior still need verification. Finder never sends Minecraft access tokens or private keys to the Worker.
+
 ## Listing options
 
 - **Hotspot party** checkbox.
 - **Unique**, **Full Clear**, **Sparkle Checks**, **Sparkle Warp: Doomspiral**, or **Sparkle Warp: Wumpa**.
 
-No stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse/filter, list/update/remove, hide a host for the current session, and cancel a join request from this screen.
+No stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse and filter listings here. Select **Create / My Party** to choose a mode and Hotspot setting in a separate menu; a successful creation returns to the unfiltered browser. Existing listings can also be updated or removed there.
+
+Join requests use the Finder WebSocket when the server advertises support; otherwise they use the existing HTTP path. If a socket request is unanswered, the HTTP retry uses the same reservation. A real matching invite from the requested host can be accepted while the request is pending or acknowledged, provided the party checks still pass. Automatic commands retain the shared 500 ms spacing.
 
 Listing a party enables automatic invitations for applicants while that listing is active. Clicking **Join** authorizes automatic acceptance only of that host's invitation for the pending request. The finder never leaves another party for you. Pending invitations reserve seats for up to 60 seconds. Listings expire after 120 seconds without refresh. Closing the screen leaves an explicitly active listing/request running; **Remove listing** / **Cancel request** stops it. Disconnect/account changes stop the local session.
 

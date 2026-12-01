@@ -113,6 +113,7 @@ enum class SafariHud(private val defaultLabel: String, val layout: HudLayout) {
     DOOM_THROW("Doomspiral throw timer", HudLayout(.40f, .56f, 1.5f)),
     HOTSPOT("Hotspot GUI", HudLayout(.8109375f, .71944445f, .6f,640f,360f)),
     ENTRY_COOLDOWN("Safari entry cooldown", HudLayout(.40f, .65f)),
+    TICKET_REWARDS("Ticket rewards reminder", HudLayout(.35f, .08f)),
     SHARD_GUIDANCE("Shard sale guidance", HudLayout(.75f,.2f)),
     HUNTING_BOX_VALUE("Hunting Box value", HudLayout(.35f,.1f)),
     UBIKS_CUBE("Ubik's Cube Cooldown", HudLayout(.0140625f, .08888889f, .6f, 640f, 360f)),

@@ -1,9 +1,10 @@
 // SM Party Finder reference aa4a107; see FINDER_LICENSE_NOTICE.md and repository LICENSE.
 import { issueToken, verifyToken } from "./finder-auth.js";
 import { FinderStore, FinderError, need, name, id, obj, parseDraft } from "./finder-model.js";
+import { verifyFinderIdentity } from './finder-identity.js';
 const json = (v, status = 200) => Response.json(v, { status, headers: { "Cache-Control": "no-store" } });
 const prefix = "/v1/party-finder";
-async function requestBody(req) {
+async function requestBody(req, limit = 4096) {
   const reader = req.body?.getReader();
   if (!reader) return {};
   const parts = [];
@@ -13,7 +14,7 @@ async function requestBody(req) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      need(size <= 4096);
+      need(size <= limit);
       parts.push(value);
     }
   } finally {
@@ -35,6 +36,7 @@ class PartyFinder {
     this.env = env;
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS finder_state (id INTEGER PRIMARY KEY, value TEXT NOT NULL)");
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS finder_challenges (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)");
+    ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS finder_profile_challenges (id TEXT PRIMARY KEY, nonce TEXT NOT NULL, origin TEXT NOT NULL, expires INTEGER NOT NULL)");
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS finder_budgets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, count INTEGER NOT NULL)");
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS finder_names (id TEXT PRIMARY KEY, name TEXT NOT NULL, expires INTEGER NOT NULL)");
     const raw = ctx.storage.sql.exec("SELECT value FROM finder_state WHERE id=1").toArray()[0];
@@ -48,13 +50,13 @@ class PartyFinder {
     this.ctx.storage.sql.exec("DELETE FROM finder_budgets WHERE expires<=?", now);
     this.ctx.storage.sql.exec("INSERT INTO finder_budgets VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET count=excluded.count", k, expires, count + 1);
   }
-  save() {
+  save(notify = true) {
     this.version++;
     this.ctx.storage.sql.exec("INSERT INTO finder_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value", JSON.stringify({ ...this.store.snapshot(), version: this.version }));
-    this.broadcast();
+    if (notify) this.broadcast();
   }
   state(self, now) {
-    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version };
+    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version, capabilities: ["socket-join-v1"] };
   }
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
@@ -80,14 +82,36 @@ class PartyFinder {
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(this.env.FINDER_TOKEN_SECRET + ":finder:" + (req.headers.get("CF-Connecting-IP") ?? "local")));
       this.budget("ip:" + Array.from(new Uint8Array(hash)).join("."), 180, 6e4, now);
       this.ctx.storage.sql.exec("DELETE FROM finder_challenges WHERE expires<=?", now);
+      this.ctx.storage.sql.exec("DELETE FROM finder_profile_challenges WHERE expires<=?", now);
       this.ctx.storage.sql.exec("DELETE FROM finder_names WHERE expires<=?", now);
       let body = {};
-      if (req.method === "POST") body = await requestBody(req);
+      if (req.method === "POST") body = await requestBody(req, path === '/auth/profile' ? 16384 : 4096);
       if (path === "/auth/start" && req.method === "POST") {
         this.budget("auth-start", 300, 6e4, now);
+        need(body.method === undefined || body.method === 'profile-key-v1');
+        if (body.method === 'profile-key-v1') {
+          const challengeId = crypto.randomUUID().replaceAll('-', '');
+          const nonce = crypto.randomUUID().replaceAll('-', '') + crypto.randomUUID().replaceAll('-', '');
+          const origin = url.origin + prefix, expiresAt = now + 60000;
+          this.ctx.storage.sql.exec('INSERT INTO finder_profile_challenges VALUES(?,?,?,?)', challengeId, nonce, origin, expiresAt);
+          return json({method:'profile-key-v1',challengeId,nonce,origin,expiresAt});
+        }
         const serverId = crypto.randomUUID().replaceAll("-", "");
         this.ctx.storage.sql.exec("INSERT INTO finder_challenges VALUES(?,?)", serverId, now + 6e4);
         return json({ serverId });
+      }
+      if (path === '/auth/profile' && req.method === 'POST') {
+        const challengeId = id(body.challengeId);
+        const stored = this.ctx.storage.sql.exec('SELECT nonce,origin,expires FROM finder_profile_challenges WHERE id=?',challengeId).toArray()[0];
+        need(stored && stored.expires > now,'challenge_expired');
+        // No await between selection and deletion: concurrent attempts cannot reuse this challenge.
+        this.ctx.storage.sql.exec('DELETE FROM finder_profile_challenges WHERE id=?',challengeId);
+        need(stored.origin === url.origin + prefix,'invalid_profile_proof');
+        const identity = await verifyFinderIdentity(body,{id:challengeId,nonce:stored.nonce,origin:stored.origin,expiresAt:stored.expires},now);
+        const finishedAt = Date.now();
+        need(stored.expires > finishedAt && identity.expiresAt > finishedAt,'challenge_expired');
+        this.ctx.storage.sql.exec('INSERT INTO finder_names VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,expires=excluded.expires',identity.id,identity.name,identity.expiresAt);
+        return json({token:await issueToken(identity.id,this.env.FINDER_TOKEN_SECRET,url.origin+prefix,finishedAt,Math.min(identity.expiresAt,finishedAt+600000)),self:identity.id,name:identity.name,expiresAt:identity.expiresAt});
       }
       if (path === "/auth/finish" && req.method === "POST") {
         const username = name(body.name), serverId = id(body.serverId);
@@ -131,6 +155,26 @@ class PartyFinder {
     }
   }
   webSocketMessage(ws, message) {
+    if (typeof message === "string" && message !== "ping" && message.length <= 4096) {
+      let requestId;
+      try {
+        const body = obj(JSON.parse(message));
+        need(body.type === 'join');
+        requestId = id(body.requestId);
+        const a = ws.deserializeAttachment(), now = Date.now();
+        need(a && a.expires > now, 'unauthorized');
+        const identity = this.ctx.storage.sql.exec("SELECT name,expires FROM finder_names WHERE id=?", a.self).toArray()[0];
+        need(identity && identity.expires > now, 'unauthorized');
+        this.budget('account:' + a.self, 90, 6e4, now);
+        const request = this.store.join(a.self, identity.name, id(body.host), now);
+        this.save(false);
+        try { ws.send(JSON.stringify({type:'join-result',requestId,request,stateVersion:this.version})); }
+        finally { this.broadcast(); }
+      } catch (e) {
+        if (requestId) try { ws.send(JSON.stringify({type:'join-result',requestId,error:e instanceof FinderError ? e.code : 'invalid_request'})); } catch {}
+      }
+      return;
+    }
     if (message === "ping") try {
       const a = ws.deserializeAttachment();
       if (a.expires <= Date.now()) ws.close(1008, "Session expired");

@@ -16,13 +16,14 @@ class FinderFlow {
  private var accepted=false
  private var confirming=false
  val waitingForJoin get()=accepted||confirming
+ fun matchesRequest(expected:FinderRequest)=pending?.let { it.id==expected.id && it.host==expected.host && it.guest==expected.guest && it.hostName.equals(expected.hostName,true) && it.mode==expected.mode && it.hotspot==expected.hotspot && it.expires==expected.expires } == true
  fun notSent(){accepted=false}
  fun request(r:FinderRequest){if(pending?.id!=r.id){accepted=false;confirming=false};pending=r}
  fun reset(){pending=null;accepted=false;confirming=false}
  fun joinNotice(host:String,now:Long):Boolean {val r=pending ?: return false;if(r.expires<=now||!host.equals(r.hostName,true))return false;confirming=true;return true}
  fun acceptInvite(host:String,now:Long,alreadyInParty:Boolean):Boolean {
   val r=pending ?: return false
-  if(alreadyInParty||accepted||confirming||r.expires<=now||!host.equals(r.hostName,true)||r.status!="invited")return false
+  if(alreadyInParty||accepted||confirming||r.expires<=now||!host.equals(r.hostName,true)||r.status !in setOf("pending","invited"))return false
   accepted=true;return true
  }
  fun joined(host:String,now:Long):FinderChoice? {

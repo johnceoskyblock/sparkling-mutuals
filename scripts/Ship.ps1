@@ -15,6 +15,7 @@ param(
     [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.(0|[1-9][0-9]*))?$')][string]$Version,
     [string]$NotesFile,
     [string]$ReleaseTitle,
+    [switch]$ActionOnly,
     [ValidateRange(1,180)][int]$TimeoutMinutes = 45,
     [string]$RepositoryPath = (Split-Path -Parent $PSScriptRoot)
 )
@@ -25,6 +26,7 @@ Set-StrictMode -Version Latest
 
 $repository = 'johnceoskyblock/sparkling-mutuals'
 $api = "repos/$repository"
+if ($ActionOnly -and ($Version -or $NotesFile -or $ReleaseTitle)) { throw '-ActionOnly cannot publish a release.' }
 $temporary = $null
 $notes = $null
 $isBeta = $Version -match '-beta\.[0-9]+$'
@@ -60,13 +62,14 @@ try {
     }
     Write-Host "Repository: $repository"
     Invoke-ShipNative git @('status','--short') | Out-Host
-    Write-Host 'Plan: commit ALL tracked/untracked local changes, rebase on the remote branch and master, push, create/update PR, wait for CI, merge.'
+    if ($ActionOnly) { Write-Host 'Plan: commit local changes, rebase, push the branch and wait for its Actions build.' }
+    else { Write-Host 'Plan: commit ALL tracked/untracked local changes, rebase on the remote branch and master, push, create/update PR, wait for CI, merge.' }
     if ($Version) {
         $githubAssets = if ($layout -eq 'editions') { 'nine verified GitHub JARs and their manifest' } else { 'three verified GitHub JARs' }
         Write-Host "Then publish v$Version with $githubAssets and your notes."
     }
     else { Write-Host 'No release or tag will be created.' }
-    if (!$PSCmdlet.ShouldProcess($repository, $(if ($Version) { "Ship and release v$Version" } else { 'Ship and merge local changes' }))) { return }
+    if (!$PSCmdlet.ShouldProcess($repository, $(if ($Version) { "Ship and release v$Version" } elseif ($ActionOnly) { 'Push and verify Actions build' } else { 'Ship and merge local changes' }))) { return }
 
     if (!(Get-Command gh -ErrorAction SilentlyContinue)) { throw 'Install GitHub CLI first: winget install --id GitHub.cli --exact; then run gh auth login.' }
     Invoke-ShipNative gh @('auth','status','--hostname','github.com') | Out-Host
@@ -109,6 +112,12 @@ try {
     $push = @('push','-u','origin',"HEAD:refs/heads/$branch")
     if ($lease) { $push += "--force-with-lease=refs/heads/${branch}:$lease" }
     Invoke-ShipNative git $push | Out-Host
+
+    if ($ActionOnly) {
+        Wait-ShipWorkflow 'build.yml' $tested $branch 'push' | Out-Host
+        Assert-ShipUnchanged $tested
+        return
+    }
 
     $temporary = Join-Path ([IO.Path]::GetTempPath()) ('sparkling-ship-' + [guid]::NewGuid().ToString('N'))
     $null = New-Item -ItemType Directory -Path $temporary

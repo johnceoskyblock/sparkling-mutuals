@@ -28,6 +28,7 @@ object SafariPartyInput {
     private var requestedAt = 0L
     val pending get() = queue.pending
     val pendingKick get() = queue.pendingKick
+    val pendingReward get() = queue.pendingReward
     val pendingDowntime get() = queue.pendingDowntime
     val overflowReadiness get() = queue.overflowReadiness
     val overflowKick get() = queue.overflowKick
@@ -72,11 +73,12 @@ object SafariPartyInput {
         val kick = SafariManagerGuard.tracksKickReports() && SafariManagerGuard.inSafariInstance() &&
             SafariManagerGuard.isKickReport(chat.body)
         val contestTicket = ContestPartyTickets.reportsTicket(chat.body)
-        if (!downtime && !kick && !contestTicket) return
+        val rewardFull = net.johnceo.sparklingmutuals.contest.RewardPartyStatus.parse(chat.body)
+        if (!downtime && !kick && !contestTicket && rewardFull == null) return
         displayNames[chat.sender.lowercase()] = chat.sender
         // Duplicate delivery on GAME/CHAT is idempotent while identity is pending.
         queue.add(EntryPartyMessage(text.take(1024), chat.sender.lowercase(), client.level, kick, downtime,
-            contestTicket = contestTicket))
+            contestTicket = contestTicket, rewardFull = rewardFull))
         tick(client)
     }
     fun tick(client: Minecraft) {
@@ -135,6 +137,7 @@ object SafariPartyInput {
                 queue.remove(key)
                 if (id !in roster) return@forEach
                 if (item.contestTicket) ContestTracker.recordPartyTicket(client, id, item.receivedAt, teammates)
+                item.rewardFull?.let { net.johnceo.sparklingmutuals.contest.TicketRewardReminder.partyReport(id, it, roster) }
                 if (contest && item.downtime && PartyChat.parse(item.text)?.body?.let(::confirmsTicket) == true)
                     ContestTracker.confirmPartyTicket(id, item.receivedAt)
                 if (item.downtime && ConfigManager.downtimeCommand) queue.validated(id,

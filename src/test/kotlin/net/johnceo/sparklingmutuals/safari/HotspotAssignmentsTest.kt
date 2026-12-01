@@ -126,4 +126,15 @@ class HotspotAssignmentsTest {
         assertEquals(SafariBiome.ICY,assignments["metalhat46"])
         assertEquals(4,assignments.values.toSet().size)
     }
+    @Test fun `party hotspot reports accept observed symbol before rank`() {
+        for (body in listOf("My hotspot: Cavern", "c")) {
+            val report = HotspotAssignments.parseReport("Party > ♲ [MVP+] MaxChess: $body", true)
+            assertNotNull(report)
+            assertEquals("MaxChess", report!!.sender)
+            assertEquals(SafariBiome.CAVERN, report.biome)
+        }
+        assertNull(HotspotAssignments.parseReport("Guild > ♲ [MVP+] MaxChess: c", true))
+        assertNull(HotspotAssignments.parseReport("Party > ♲ [MVP+] MaxChess: forest or cavern", true))
+        assertNull(HotspotAssignments.parseReport("Party > ✖ [MVP+] MaxChess: c", true))
+    }
 }

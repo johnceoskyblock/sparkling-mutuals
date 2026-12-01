@@ -309,6 +309,9 @@ object ContestTracker {
     fun currentTier(): String = tier
 
     fun currentPoints(): Int = points
+    internal fun rewardScoreObservation(expectedScope: String): Pair<Long,Int>? =
+        if(scope.equals(expectedScope, ignoreCase = true) && windowKey==absoluteWindow(java.time.LocalDateTime.now()) && secondsIntoWindow>=STALE_GUARD_SECONDS && points>=50)
+            windowKey to points else null
 
     fun isActive(): Boolean =
         windowKey != -1L && !betweenContests()

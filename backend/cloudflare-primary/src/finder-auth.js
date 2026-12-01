@@ -7,8 +7,9 @@ async function key(secret) {
   check(secret, secret.length >= 32);
   return crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
-async function issueToken(self, secret, origin, now) {
-  const body = base64(enc.encode(JSON.stringify({ sub: uuid(self), aud: origin, exp: now + 6e5 })));
+async function issueToken(self, secret, origin, now, expiresAt = now + 6e5) {
+  check(expiresAt, Number.isSafeInteger(expiresAt) && expiresAt > now && expiresAt <= now + 6e5);
+  const body = base64(enc.encode(JSON.stringify({ sub: uuid(self), aud: origin, exp: expiresAt })));
   return body + "." + base64(new Uint8Array(await crypto.subtle.sign("HMAC", await key(secret), enc.encode(body))));
 }
 async function verifyToken(token, secret, origin, now) {

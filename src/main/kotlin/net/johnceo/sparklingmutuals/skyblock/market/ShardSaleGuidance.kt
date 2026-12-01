@@ -76,7 +76,7 @@ object ShardSaleGuidance {
         }
         ClientReceiveMessageEvents.ALLOW_GAME.register { message,overlay ->
             val client=Minecraft.getInstance()
-            if(overlay || !ConfigManager.shardSaleGuidance || !SkyblockSidebar.inSkyblock(client))true
+            if(overlay || !(ConfigManager.shardSaleGuidance || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()) || !SkyblockSidebar.inSkyblock(client))true
             else {
                 syncIdentity(client)
                 if(profileConfirmation.consumeAutomaticReply(message,System.currentTimeMillis())) {
@@ -95,8 +95,9 @@ object ShardSaleGuidance {
                 val plain=SafariRules.strip(message.string)
                 val now=System.currentTimeMillis()
                 if(SaleProfileEvidence.changing(plain)) {profile=null;profileConfirmation.reset(now);session.reset();total.reset();view=null;orderView=null}
-                if(!ConfigManager.shardSaleGuidance)profileConfirmation.next(false,hasVerifiedProfile(),now)
-                val confirmed=if(ConfigManager.shardSaleGuidance)profileConfirmation.accept(message,now)
+                val profileNeeded=ConfigManager.shardSaleGuidance || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()
+                if(!profileNeeded)profileConfirmation.next(false,hasVerifiedProfile(),now)
+                val confirmed=if(profileNeeded)profileConfirmation.accept(message,now)
                     else if(ConfigManager.huntingBoxValue)profileConfirmation.passiveLegacy(message,now)else null
                 confirmed?.let {profile=it;session.reset();total.reset();view=null;orderView=null}
             }
@@ -125,7 +126,7 @@ object ShardSaleGuidance {
         val inSkyblock=client.player!=null && client.connection!=null && SkyblockSidebar.inSkyblock(client)
         val enabled=ConfigManager.shardSaleGuidance
         if(!inSkyblock)profile=null
-        if(profileConfirmation.next(enabled && inSkyblock,hasVerifiedProfile(),now))client.connection?.let { handler -> net.johnceo.sparklingmutuals.alerts.AutomatedCommands.send(handler,"profileid") }
+        if(profileConfirmation.next((enabled || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()) && inSkyblock,hasVerifiedProfile(),now))client.connection?.let { handler -> net.johnceo.sparklingmutuals.alerts.AutomatedCommands.send(handler,"profileid") }
         val screen=client.smScreen as? AbstractContainerScreen<*>
         val entries=if((enabled || ConfigManager.huntingBoxValue) && inSkyblock && screen!=null)screen.menu.slots.filter {it.container !is Inventory && it.index in 0..53}.map {slot ->
             val stack=slot.item
@@ -165,6 +166,7 @@ object ShardSaleGuidance {
         })
     }
     internal fun hasVerifiedProfile()=SaleProfileEvidence.scope(account,profile)!=null
+    internal fun confirmedProfile(client:Minecraft):String? { syncIdentity(client);return profile?.takeIf{hasVerifiedProfile()} }
     internal fun essence(screen: AbstractContainerScreen<*>,now: Long): Recommendation? {
         if(!ConfigManager.shardSaleGuidance || menu!==screen || Minecraft.getInstance().smScreen!==screen ||
             !SkyblockSidebar.inSkyblock(Minecraft.getInstance()) || !HuntingBoxShardParsing.isBox(screen.title.string))return null

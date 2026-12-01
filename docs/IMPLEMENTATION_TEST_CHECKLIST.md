@@ -15,7 +15,7 @@ Use a matching client/JAR, record revision, mode, party state and relevant confi
 - Test the first `/sm` open after an upgrade, the manual **What’s New** button, skipped releases, and switching editions on the same version. Standard should show shared and Standard highlights. Both Full builds should show Full gameplay highlights. Updater highlights belong to Full.
 - In Standard, test both critter highlight switches, visible and occluded models, one Scrappy color, and fresh glow-on/box-off defaults. Confirm the saved Full color palette, Warp List, and biome limits survive ordinary saves and reset.
 - Start Standard with **Accept Hideyho Quest** unbound. Test assigning, skipping, relaunching with a saved binding, and opening the setup from Safari Helpers.
-- In a party, send `!dt` during Safari and return to Torrhus as leader. Verify the reason is announced. Send a teammate kick report and check the Standard banner while entry still works normally. Check Honeyhive waypoints at a distance and after a relog.
+- In a party, send `!dt` during Safari and return to Torrhus as leader. Verify the reason is announced and entry is held. Send a teammate kick report and check the Standard banner and entry hold; verify Shift bypass. Check Honeyhive waypoints at a distance and after a relog.
 
 ### Safari-wide Cavern sources
 
