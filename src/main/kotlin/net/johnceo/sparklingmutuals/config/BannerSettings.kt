@@ -16,7 +16,8 @@ class BannerSettings {
     @JvmField @ConfigOption(name = "Encounter alerts", desc = "") @Accordion val encounters=EncountersBanners()
     @JvmField @ConfigOption(name = "Contest alerts", desc = "") @Accordion val contest=ContestBanners()
     fun apply(): Boolean {
-        var changed=appearance.apply() || enabled!=BannerConfig.enabled
+        var changed = appearance.apply() || enabled != BannerConfig.enabled || encounters.maxWinMusic != BannerConfig.maxWinMusic
+        BannerConfig.maxWinMusic = encounters.maxWinMusic
         if(BannerConfig.enabled && !enabled) SafariBanners.silence()
         BannerConfig.enabled=enabled
         javaClass.declaredFields.filter { it.isAnnotationPresent(Accordion::class.java) && it.name!="appearance" }.forEach { field ->
@@ -32,6 +33,8 @@ open class CommonEncounterBanners {
     @JvmField @ConfigOption(name="All gems ready",desc="") @Accordion val gems=BannerOption(BannerKind.GEMS)
     @JvmField @ConfigOption(name="All incense ready",desc="") @Accordion val incense=BannerOption(BannerKind.INCENSE)
     @JvmField @ConfigOption(name="All coins collected",desc="") @Accordion val coins=BannerOption(BannerKind.COINS)
+    @JvmField @ConfigOption(name = "Max Win music", desc = "Play music when you collect the maximum number of Shining Coins.")
+    @ConfigEditorBoolean var maxWinMusic = BannerConfig.maxWinMusic
 }
 class ContestBanners {
     @JvmField @ConfigOption(name="Contest started",desc="") @Accordion val start=BannerOption(BannerKind.CONTEST_START)

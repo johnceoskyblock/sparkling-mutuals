@@ -72,25 +72,25 @@ object WorldRenderCompat {
 
     fun register(callback: (LevelRenderContext) -> Unit) {
         //? if >=26.2 {
-        /*LevelRenderEvents.COLLECT_SUBMITS.register { callback(it) }
-        *///? } else {
-        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register { callback(it) }
-        //? }
+        LevelRenderEvents.COLLECT_SUBMITS.register { callback(it) }
+        //? } else {
+        /*LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register { callback(it) }
+        *///? }
     }
 
     private fun geometry(context: LevelRenderContext, type: RenderType, draw: (PoseStack.Pose, VertexConsumer) -> Unit) {
         //? if >=26.2 {
-        /*context.submitNodeCollector().submitCustomGeometry(context.poseStack(), type) { pose, vertices -> draw(pose, vertices) }
-        *///? } else {
-        val buffers = context.bufferSource()
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), type) { pose, vertices -> draw(pose, vertices) }
+        //? } else {
+        /*val buffers = context.bufferSource()
         draw(context.poseStack().last(), buffers.getBuffer(type))
-        //? }
+        *///? }
     }
 
     fun flush(context: LevelRenderContext, type: RenderType) {
         //? if <26.2 {
-        context.bufferSource().endBatch(type)
-        //? }
+        /*context.bufferSource().endBatch(type)
+        *///? }
     }
 
     fun box(context: LevelRenderContext, type: RenderType, worldBox: AABB, color: Int, width: Float = 2f) {
@@ -166,13 +166,13 @@ object WorldRenderCompat {
         //? }
         poses.scale(scale, -scale, scale)
         //? if >=26.2 {
-        /*context.submitNodeCollector().submitText(poses, -client.font.width(shown) / 2f, 0f,
+        context.submitNodeCollector().submitText(poses, -client.font.width(shown) / 2f, 0f,
             shown.visualOrderText, shadow, Font.DisplayMode.SEE_THROUGH,
             LightCoordsUtil.FULL_BRIGHT, color, background, 0)
-        *///? } else {
-        client.font.drawInBatch(shown.visualOrderText, -client.font.width(shown) / 2f, 0f, color, shadow,
+        //? } else {
+        /*client.font.drawInBatch(shown.visualOrderText, -client.font.width(shown) / 2f, 0f, color, shadow,
             Matrix4f(poses.last().pose()), context.bufferSource(), Font.DisplayMode.SEE_THROUGH, background, LightCoordsUtil.FULL_BRIGHT)
-        //? }
+        *///? }
         poses.popPose()
     }
 }

@@ -8,10 +8,10 @@ import net.johnceo.sparklingmutuals.safari.SafariAssist
 import net.johnceo.sparklingmutuals.safari.SafariBiome
 import net.minecraft.client.Minecraft
 //? if >=26.2 {
-/*import net.minecraft.client.gui.Hud as CameraHud
-*///? } else {
-import net.minecraft.client.gui.Gui as CameraHud
-//? }
+import net.minecraft.client.gui.Hud as CameraHud
+//? } else {
+/*import net.minecraft.client.gui.Gui as CameraHud
+*///? }
 import net.minecraft.client.player.LocalPlayer
 import org.spongepowered.asm.mixin.Mixin
 import org.spongepowered.asm.mixin.injection.At

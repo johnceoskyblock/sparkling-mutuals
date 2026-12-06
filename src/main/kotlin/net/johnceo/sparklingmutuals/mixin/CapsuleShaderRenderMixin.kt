@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo
 abstract class CapsuleShaderRenderMixin {
     // Later targets submit geometry through the frame graph and need their own validated shader integration.
     //? if <26.2 {
-    @Inject(method = ["renderLevel"], at = [At("RETURN")])
+    /*@Inject(method = ["renderLevel"], at = [At("RETURN")])
     private fun capsuleAfterShaders(ci: CallbackInfo) { CapsulePreviewRenderer.afterShaders() }
-    //? }
+    *///? }
 }

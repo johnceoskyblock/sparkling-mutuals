@@ -9,6 +9,8 @@ Safari → Banner contains the shared banner toggle, appearance, position and pe
 - Run and party alerts include full party joined, biome complete, and run complete in all editions. **Biome complete** follows local biome reporting rules, including which optional sparkling checks are enabled in Unique mode.
 - **Full and Full No Auto Update** include **Warping now**. **Standard** includes **Party member kicked**, triggered by a verified teammate’s kick report in party chat during Safari. Use `<PLAYER>` for that teammate’s name.
 - Encounters: all bird food collected, birdfeeder empty, all gems ready, all coins collected, four incense ready.
+
+**Max Win music** under **Encounter alerts** is off by default. It controls the looping Shining Coin celebration audio separately from the MAX WIN animation and the All Coins Collected alert.
 - **Full and Full No Auto Update** include **Hideyho location** in Haunted during Unique and Full Clear runs. Version 4.4.5 enables it once and saves subsequent choices.
 - Contest: start, five/three/one minutes remaining, end, selected ticket earned, and **Party Ready** in Torrhus Canyon after the whole party confirms their tickets for the current contest.
 

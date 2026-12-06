@@ -134,7 +134,7 @@ if (edition == Edition.STANDARD) {
 }
 
 // Local, test-classpath research only; does not publish data or change the target matrix.
-if (targetMinecraft == "26.1.2") tasks.register<JavaExec>("replayShardMarket") {
+if (targetMinecraft == "26.2") tasks.register<JavaExec>("replayShardMarket") {
     dependsOn(tasks.testClasses)
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass = "net.johnceo.sparklingmutuals.skyblock.market.ShardReplayCli"

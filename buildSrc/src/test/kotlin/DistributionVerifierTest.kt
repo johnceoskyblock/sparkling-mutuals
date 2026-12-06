@@ -14,7 +14,6 @@ import java.util.zip.ZipOutputStream
 class DistributionVerifierTest {
     @TempDir lateinit var dir: Path
     private val targets = listOf(
-        TargetSpec("26.1.2", "0.155.3+26.1.2", "1.0.3+26.1"),
         TargetSpec("26.2", "0.161.0+26.2", "1.0.4+26.2"),
         TargetSpec("26.3", "0.163.0+26.3", "1.0.5+26.3"))
     private fun zip(entries: Map<String, ByteArray>): ByteArray = ByteArrayOutputStream().use { bytes ->
@@ -50,17 +49,17 @@ class DistributionVerifierTest {
         entries["fabric.mod.json"] = JsonOutput.toJson(metadata).toByteArray()
         return dir.resolve(edition.jarName("3.3.0", target.minecraft)).also { Files.write(it, zip(entries)) }
     }
-    @Test fun verifyNineJarsAndPreparePublicManifestForAllEditions() {
+    @Test fun verifySixJarsAndPreparePublicManifestForAllEditions() {
         val editions = Edition.entries.toSet()
         val matrix = verifyDistribution(editions.flatMap { edition -> targets.map { jar(it, edition) } },
             targets, "3.3.0", editions)
-        assertEquals(9, matrix.size)
+        assertEquals(6, matrix.size)
         val publicEditions = editions
         val output = dir.resolve("public")
         val publicJars = collectDistribution(matrix.filter { it.edition in publicEditions }.map { it.path },
             targets, "3.3.0", output, publicEditions)
         val manifest = output.resolve("build-manifest.json")
-        assertEquals(9, publicJars.size)
+        assertEquals(6, publicJars.size)
         assertTrue(Files.readString(manifest).contains("standard"))
         assertTrue(verifyPublicManifest(manifest, "3.3.0", publicJars).size > 0)
         Files.writeString(manifest, "{}")
@@ -88,11 +87,11 @@ class DistributionVerifierTest {
             }
         }
     }
-    @Test fun completeDistributionHasExactlyThreeVerifiedTargets() {
+    @Test fun completeDistributionHasExactlyTwoVerifiedTargets() {
         val files = targets.map { jar(it) }
         val result = verifyDistribution(files, targets, "3.3.0")
-        assertEquals(setOf("26.1.2", "26.2", "26.3"), result.map { it.minecraft }.toSet())
-        assertEquals(3, result.size)
+        assertEquals(setOf("26.2", "26.3"), result.map { it.minecraft }.toSet())
+        assertEquals(2, result.size)
         result.forEach { verified ->
             assertEquals("3.3.0", verified.modVersion); assertTrue(verified.size > 0)
             assertEquals(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(verified.path)).joinToString("") { "%02x".format(it) }, verified.sha256)
@@ -106,12 +105,12 @@ class DistributionVerifierTest {
         assertThrows(IllegalArgumentException::class.java) { verifyJar(wrongText, target, "3.3.0") }
     }
     @Test fun wrongInternalMinecraftFailsDespiteCorrectFilename() {
-        val p = jar(targets[2]) { m, _ -> m["depends"] = mapOf("minecraft" to "26.2", "java" to ">=25", "fabricloader" to ">=0.19.5") }
-        assertThrows(IllegalArgumentException::class.java) { verifyJar(p, targets[2], "3.3.0") }
+        val p = jar(targets[1]) { m, _ -> m["depends"] = mapOf("minecraft" to "26.2", "java" to ">=25", "fabricloader" to ">=0.19.5") }
+        assertThrows(IllegalArgumentException::class.java) { verifyJar(p, targets[1], "3.3.0") }
     }
     @Test fun missingAndDuplicateTargetsCannotBecomeACompleteDistribution() {
         val files = targets.map { jar(it) }
-        assertThrows(IllegalArgumentException::class.java) { verifyDistribution(files.take(2), targets, "3.3.0") }
+        assertThrows(IllegalArgumentException::class.java) { verifyDistribution(files.take(1), targets, "3.3.0") }
         assertThrows(IllegalArgumentException::class.java) { verifyDistribution(listOf(files[0],files[1],files[1]), targets, "3.3.0") }
     }
     @Test fun wrongVersionAndMissingRuntimeResourcesAreRejected() {
@@ -133,9 +132,9 @@ class DistributionVerifierTest {
         }
     }
     @Test fun wrongNestedTargetAndEmbeddedDevAuthAreRejected() {
-        val p = jar(targets[2]) { _, e -> e["META-INF/jars/hm-api-1.0.5+26.3.jar"] = zip(mapOf("fabric.mod.json" to
+        val p = jar(targets[1]) { _, e -> e["META-INF/jars/hm-api-1.0.5+26.3.jar"] = zip(mapOf("fabric.mod.json" to
             "{\"id\":\"hm-api\",\"version\":\"1.0.5+26.3\",\"depends\":{\"minecraft\":\"~26.2\"}}".toByteArray())) }
-        assertThrows(IllegalArgumentException::class.java) { verifyJar(p, targets[2], "3.3.0") }
+        assertThrows(IllegalArgumentException::class.java) { verifyJar(p, targets[1], "3.3.0") }
         val dev = jar(targets[0]) { _, e -> e["META-INF/jars/devauth.jar"] = zip(mapOf("fabric.mod.json" to "{\"id\":\"devauth\",\"version\":\"1.2.2\"}".toByteArray())) }
         assertThrows(IllegalArgumentException::class.java) { verifyJar(dev, targets[0], "3.3.0") }
     }
@@ -144,11 +143,11 @@ class DistributionVerifierTest {
         Files.createDirectories(destination)
         Files.writeString(destination.resolve("previous.jar"), "keep until a complete replacement is verified")
         val files = targets.map { jar(it) }
-        assertThrows(IllegalArgumentException::class.java) { collectDistribution(files.take(2), targets, "3.3.0", destination) }
+        assertThrows(IllegalArgumentException::class.java) { collectDistribution(files.take(1), targets, "3.3.0", destination) }
         assertEquals("keep until a complete replacement is verified", Files.readString(destination.resolve("previous.jar")))
         collectDistribution(files, targets, "3.3.0", destination)
         assertFalse(Files.exists(destination.resolve("previous.jar")))
-        assertEquals(3, Files.list(destination).use { s -> s.filter { it.fileName.toString().endsWith(".jar") }.count() })
+        assertEquals(2, Files.list(destination).use { s -> s.filter { it.fileName.toString().endsWith(".jar") }.count() })
         assertTrue(Files.exists(destination.resolve("build-manifest.json")))
     }
     @Test fun nativeSettingsMustNotBundleTheOldSettingsLibrary() {

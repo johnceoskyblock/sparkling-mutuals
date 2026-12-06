@@ -10,7 +10,7 @@ plugins {
     id("net.fabricmc.fabric-loom") version "1.17.21" apply false
     kotlin("jvm") version "2.4.20" apply false
 }
-stonecutter active "26.1.2"
+stonecutter active "26.2"
 
 val releaseVersion = providers.gradleProperty("mod_version")
 val edition = Edition.parse(providers.gradleProperty("edition").orElse("standard").get())
@@ -27,17 +27,17 @@ val testBuildLogic = tasks.register<GradleBuild>("testBuildLogic") {
 }
 val buildAllTargets = tasks.register("buildAllTargets") {
     group = "build"
-    description = "Tests/builds every Minecraft target and collects exactly three verified installable JARs."
+    description = "Tests/builds every Minecraft target and collects two verified installable JARs."
     dependsOn(testBuildLogic)
 }
 val verifyDistributions = tasks.register("verifyDistributions") {
     group = "verification"
-    description = "Verifies a collected three-JAR distribution without rebuilding it."
+    description = "Verifies a collected two-JAR distribution without rebuilding it."
     mustRunAfter(buildAllTargets)
 }
 val verifyReleaseMatrix = tasks.register("verifyReleaseMatrix") {
     group = "verification"
-    description = "Verifies all nine edition/version JARs and prepares the GitHub release assets."
+    description = "Verifies all six edition/version JARs and prepares the GitHub release assets."
 }
 
 gradle.projectsEvaluated {
@@ -57,7 +57,7 @@ gradle.projectsEvaluated {
             val destination = editionDistribution(edition).get().asFile
             collectDistribution(targets.map { it.tasks.named<Jar>("jar").get().archiveFile.get().asFile.toPath() },
                 targets.map(::spec), releaseVersion.get(), destination.toPath(), setOf(edition))
-            logger.lifecycle("Verified three-target distribution: $destination")
+            logger.lifecycle("Verified two-target distribution: $destination")
         }
     }
     verifyDistributions.configure {
@@ -67,7 +67,7 @@ gradle.projectsEvaluated {
             require(directory.isDirectory) { "Missing distribution directory: $directory" }
             verifyDistribution(directory.listFiles()!!.filter { it.isFile && it.extension == "jar" }.map { it.toPath() },
                 targets.map(::spec), releaseVersion.get(), setOf(edition))
-            logger.lifecycle("Verified all three installable JARs in $directory")
+            logger.lifecycle("Verified both installable JARs in $directory")
         }
     }
     verifyReleaseMatrix.configure {
@@ -84,7 +84,7 @@ gradle.projectsEvaluated {
             val destination = layout.buildDirectory.dir("release-assets").get().asFile
             collectDistribution(matrix.map { it.path }, specs, version,
                 destination.toPath(), Edition.entries.toSet())
-            logger.lifecycle("Verified all nine installable JARs. GitHub assets: $destination")
+            logger.lifecycle("Verified all six installable JARs. GitHub assets: $destination")
         }
     }
     tasks.register<PublishReleaseTask>("publishVerifiedRelease") {

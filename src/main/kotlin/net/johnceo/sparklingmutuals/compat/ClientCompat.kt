@@ -15,7 +15,7 @@ import org.lwjgl.glfw.GLFW
 //? }
 
 //? if >=26.2 {
-/*val Minecraft.smScreen get() = gui.screen()
+val Minecraft.smScreen get() = gui.screen()
 val Minecraft.smOverlay get() = gui.overlay()
 fun Minecraft.smSetScreen(screen: Screen?) = gui.setScreen(screen)
 val Options.smHideGui get() = Minecraft.getInstance().gui.hud.isHidden
@@ -24,8 +24,8 @@ fun Gui.smSetTitle(title: Component) = hud.setTitle(title)
 fun Gui.smSetSubtitle(title: Component) = hud.setSubtitle(title)
 fun Gui.smSetTimes(fadeIn: Int, stay: Int, fadeOut: Int) = hud.setTimes(fadeIn, stay, fadeOut)
 val redCandle get() = Blocks.DYED_CANDLE.red()
-*///? } else {
-val Minecraft.smScreen get() = screen
+//? } else {
+/*val Minecraft.smScreen get() = screen
 val Minecraft.smOverlay get() = overlay
 fun Minecraft.smSetScreen(screen: Screen?) = setScreen(screen)
 val Options.smHideGui get() = hideGui
@@ -34,7 +34,7 @@ fun Gui.smSetTitle(title: Component) = setTitle(title)
 fun Gui.smSetSubtitle(title: Component) = setSubtitle(title)
 fun Gui.smSetTimes(fadeIn: Int, stay: Int, fadeOut: Int) = setTimes(fadeIn, stay, fadeOut)
 val redCandle get() = Blocks.RED_CANDLE
-//? }
+*///? }
 
 fun physicalLeftMouseDown(client: Minecraft): Boolean {
     //? if >=26.3 {

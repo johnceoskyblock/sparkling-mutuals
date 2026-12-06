@@ -9,7 +9,7 @@ class ReleasePlannerTest {
     @Test fun tagMustMatchInternalVersion() {
         assertThrows(IllegalArgumentException::class.java) { planRelease("v3.3.1", "3.3.0", files, null) }
         assertEquals(ReleaseDecision.CREATE_DRAFT, planRelease("v3.3.0", "3.3.0", files, null).decision)
-        assertThrows(IllegalArgumentException::class.java) { planRelease("v3.3.0", "3.3.0", files.take(2), null) }
+        assertThrows(IllegalArgumentException::class.java) { planRelease("v3.3.0", "3.3.0", files.dropLast(1), null) }
     }
     @Test fun maintainerNotesSurviveDraftRerun() {
         val result = planRelease("v3.3.0", "3.3.0", files, ExistingRelease(true, "Maintainer notes\nwith detail", emptyList()))
@@ -32,6 +32,6 @@ class ReleasePlannerTest {
     }
 }
 
-internal fun releaseFiles(): List<VerifiedJar> = listOf("26.1.2","26.2","26.3").map {
+internal fun releaseFiles(): List<VerifiedJar> = listOf("26.2","26.3").map {
     VerifiedJar(Path.of(Edition.FULL.jarName("3.3.0", it)), it, "3.3.0", 123, "a".repeat(64))
 }

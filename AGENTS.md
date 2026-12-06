@@ -34,7 +34,7 @@ Use `johnceoskyblock/sparkling-mutuals` for every edition. Read the relevant fea
 
 ## Build and ship
 
-Build with Java 25 and keep the Stonecutter targets for Minecraft 26.1.2, 26.2, and 26.3. Run a focused build or the tests for the affected editions while developing. Before tagging, verify the full nine-JAR matrix and smoke-test affected game behavior when possible. Report build and in-game verification separately. [Multi-version builds](docs/MULTI_VERSION_BUILDS.md)
+Build with Java 25 and keep the Stonecutter targets for Minecraft 26.2 and 26.3. Run a focused build or the tests for the affected editions while developing. Before tagging, verify the full six-JAR matrix and smoke-test affected game behavior when possible. Report build and in-game verification separately. [Multi-version builds](docs/MULTI_VERSION_BUILDS.md)
 
 ```powershell
 .\gradlew.bat buildAllTargets -Pedition=standard
@@ -44,7 +44,7 @@ Build with Java 25 and keep the Stonecutter targets for Minecraft 26.1.2, 26.2, 
 pwsh -NoProfile -File ./scripts/tests/Ship.Tests.ps1
 ```
 
-`buildAllTargets` writes each edition to `build/distributions/<version>/<edition>`. `verifyReleaseMatrix` gathers the nine verified JARs and `build-manifest.json` in `build/release-assets`. The GitHub `release` workflow can rehearse the matrix from Actions. Publication runs from a matching version tag in the main repository. [GitHub workflows](.github/workflows)
+`buildAllTargets` writes each edition to `build/distributions/<version>/<edition>`. `verifyReleaseMatrix` gathers the six verified JARs and `build-manifest.json` in `build/release-assets`. The GitHub `release` workflow can rehearse the matrix from Actions. Publication runs from a matching version tag in the main repository. [GitHub workflows](.github/workflows)
 
 Use PowerShell 7 and authenticated GitHub CLI for `scripts/Ship.ps1`. Preview with `-WhatIf` and review all staged, unstaged, and untracked files plus unpushed commits. The script commits all non-ignored local changes, rebases on the fetched branch and `origin/master`, opens or updates one PR, waits for matching CI and repository checks, and squash-merges. Use the versioned form only when asked to publish. If asked to prepare a release, update the notes and provide the commands.
 

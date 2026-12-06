@@ -6,6 +6,24 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class MaxWinTest {
+    @Test fun `encounter music toggle defaults off and persists when enabled`() {
+        val saved = java.util.Properties().also(net.johnceo.sparklingmutuals.config.BannerConfig::save)
+        try {
+            val properties = java.util.Properties()
+            net.johnceo.sparklingmutuals.config.BannerConfig.load(properties)
+            val settings = net.johnceo.sparklingmutuals.config.BannerSettings()
+            val toggle = settings.encounters.javaClass.fields.singleOrNull { it.name == "maxWinMusic" }
+                ?: fail("Missing Max Win music toggle in Encounter alerts")
+            assertFalse(toggle.getBoolean(settings.encounters))
+            toggle.setBoolean(settings.encounters, true)
+            assertTrue(settings.apply())
+            net.johnceo.sparklingmutuals.config.BannerConfig.save(properties)
+            net.johnceo.sparklingmutuals.config.BannerConfig.load(properties)
+            assertTrue(toggle.getBoolean(net.johnceo.sparklingmutuals.config.BannerSettings().encounters))
+        } finally {
+            net.johnceo.sparklingmutuals.config.BannerConfig.load(saved)
+        }
+    }
     @Test fun `seven coin maximum works with ordinary and first class tickets once per run`() {
         for (first in listOf(false,true,null)) {
             val state = MaxWinState(); val run = Any()

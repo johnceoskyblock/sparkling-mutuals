@@ -1,10 +1,10 @@
 package net.johnceo.sparklingmutuals.safari.structures
 
 //? if >=26.2 {
-/*import net.minecraft.world.entity.EntityTypes as EntityType
-*///? } else {
-import net.minecraft.world.entity.EntityType
-//? }
+import net.minecraft.world.entity.EntityTypes as EntityType
+//? } else {
+/*import net.minecraft.world.entity.EntityType
+*///? }
 
 import net.johnceo.sparklingmutuals.safari.SafariAssist
 import net.johnceo.sparklingmutuals.safari.SafariBiome

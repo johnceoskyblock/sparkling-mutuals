@@ -29,7 +29,7 @@ object CapsulePreviewRenderer {
         val through=ConfigManager.showCapsuleGuideThroughTerrain
         // 26.1.2 has an immediate renderer. Preserve its view matrix until Iris finishes composition.
         //? if <26.2 {
-        if (IrisCapsuleCompat.shadersActive()) {
+        /*if (IrisCapsuleCompat.shadersActive()) {
             val world=client.level ?: return
             val poses=PoseStack()
             poses.last().pose().set(context.poseStack().last().pose())
@@ -38,7 +38,7 @@ object CapsulePreviewRenderer {
             pending=Pending(captured,mesh,world,through,Matrix4f(RenderSystem.getModelViewMatrix()))
             return
         }
-        //? }
+        *///? }
         draw(context,mesh,through,false)
     }
 

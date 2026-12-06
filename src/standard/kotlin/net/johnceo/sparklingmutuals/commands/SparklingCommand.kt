@@ -69,12 +69,12 @@ object SparklingCommand {
             dispatcher.register(ClientCommands.literal("newsession").executes { context ->
                 RunHistory.startNewSession(context.source::sendFeedback, context.source::sendError)
             })
+            FinderCommand.register(dispatcher, historyShortcuts, Minecraft.getInstance()::schedule) {
+                net.johnceo.sparklingmutuals.partyfinder.PartyFinderScreen.open()
+            }
             dispatcher.register(
                 historyShortcuts
                     .executes { openSettings() }
-                    .then(FinderCommand.command<FabricClientCommandSource>(Minecraft.getInstance()::schedule) {
-                        net.johnceo.sparklingmutuals.partyfinder.PartyFinderScreen.open()
-                    })
                     .then(ClientCommands.literal("config").executes { openSettings() })
                     .then(ClientCommands.literal("objectives").executes {
                         openSettings(net.johnceo.sparklingmutuals.config.HudConfigLinks.target(

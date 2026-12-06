@@ -51,12 +51,12 @@ class ClearWaterTest {
         /*val overlayMethod = "submit"
         val overlayTarget = "net/minecraft/client/renderer/ScreenEffectRenderer;submitWater(Lnet/minecraft/client/renderer/state/level/PlayerRenderState\$WaterOverlay;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V"
         *///? } else if >=26.2 {
-        /*val overlayMethod = "submit"
+        val overlayMethod = "submit"
         val overlayTarget = "net/minecraft/client/renderer/ScreenEffectRenderer;submitWater(Lnet/minecraft/client/Minecraft;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;)V"
-        *///? } else {
-        val overlayMethod = "renderScreenEffect"
+        //? } else {
+        /*val overlayMethod = "renderScreenEffect"
         val overlayTarget = "net/minecraft/client/renderer/ScreenEffectRenderer;renderWater(Lnet/minecraft/client/Minecraft;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V"
-        //? }
+        *///? }
         assertTrue(overlayTarget in calls("net/minecraft/client/renderer/ScreenEffectRenderer.class", overlayMethod))
     }
     @Test fun `opacity slider controls water alpha at endpoints and preserves tint and lower original alpha`() {

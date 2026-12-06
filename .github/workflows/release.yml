@@ -71,13 +71,13 @@ jobs:
           distribution: 'microsoft'
       - uses: gradle/actions/setup-gradle@v6
       - name: Verify restart installation with a locked Windows JAR
-        run: .\gradlew.bat :26.1.2:test -Pedition=full --tests '*UpdateInstallTest'
+        run: .\gradlew.bat :26.2:test -Pedition=full --tests '*UpdateInstallTest'
   target:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        minecraft: ['26.1.2', '26.2', '26.3']
+        minecraft: ['26.2', '26.3']
         edition: [standard, full, full-no-auto-update]
     steps:
       - uses: actions/checkout@v6

@@ -22,7 +22,7 @@ Critter highlights and sparkling results use local visibility. Known fixed wall/
 
 ### Installation and updates
 
-Use Minecraft 26.1.2, 26.2 or 26.3 with Java 25, Fabric Loader 0.19.5 or newer, the matching Fabric API, and Fabric Language Kotlin. Declare the two Fabric mods as dependencies on each uploaded version.
+Use Minecraft 26.2 or 26.3 with Java 25, Fabric Loader 0.19.5 or newer, the matching Fabric API, and Fabric Language Kotlin. Declare the two Fabric mods as dependencies on each uploaded version.
 
 Upload only the unsuffixed Standard file matching the game's version: sparkling-mutuals-<version>+mc<minecraft>.jar. Close Minecraft, replace the previous Sparkling Mutuals JAR in mods, then launch and open /sm. Standard uses manual updates and contains no custom update checker, downloader or restart installer. Its settings and Safari records share config/sparkling-mutuals with the other editions; missing former Standard saves are imported once.
 
@@ -56,13 +56,13 @@ We maintain three editions in one public source repository. Only Standard is pro
 - Standard and Full No Auto Update both apply src/noUpdates and its exclude.txt. The Full release checker and UpdateTransport/FullUpdateManifest sources are excluded; their ModUpdates replacement exposes only version information and no update operations.
 - src/updater Java installer sources are added only for Full in build.gradle.kts. The corresponding Windows restart tests are Full-only.
 - buildSrc/src/main/kotlin/DistributionVerifier.kt rejects config/ReleaseUpdateChecker* and update/* classes from both no-updater editions, rejects Full automation/renderer classes from Standard, and validates mixin registrations. It also checks edition identity, target, license metadata and packaged notices.
-- Release CI builds and tests all nine edition/Minecraft combinations and runs verifyReleaseMatrix before preparing the public assets. Attach links to the actual tagged run and source/exclusion files for the version submitted.
+- Release CI builds and tests all six edition/Minecraft combinations and runs verifyReleaseMatrix before preparing the public assets. Attach links to the actual tagged run and source/exclusion files for the version submitted.
 
 Standard's profile/party-sync network connections are distinct from a mod updater. The unchanged network services are disclosed above; absence of an updater does not mean the mod is offline.
 
 ## Submission checklist
 
-- Upload only the three verified Standard JARs, assigning each to its matching Minecraft version. Do not upload Full or Full No Auto Update to the Standard project, including as additional files.
+- Upload only the two verified Standard JARs, assigning each to its matching Minecraft version. Do not upload Full or Full No Auto Update to the Standard project, including as additional files.
 - Confirm the exact uploaded JAR's metadata, excluded classes/mixins, dependencies, license and matching tagged source. Test the installed Standard build and the affected screens in-game; CI is separate evidence.
 - Keep Full-only behavior out of the public Standard description, screenshots and changelog. Supply the comparison and build-time exclusion evidence in moderation notes.
 - Select LGPL-2.1-only, preserve attribution/notices, and link corresponding tagged source/build scripts. The prior CC0 dedication covers historical original contributions, not all included third-party work.
