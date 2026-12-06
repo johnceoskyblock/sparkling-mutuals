@@ -26,7 +26,7 @@ internal object SettingsOrder {
         "SkyBlockHelpers" to listOf("shardSaleGuidance", "huntingBoxValue", "skillOverflow", "skillOverflowChat", "skillOverflowNumbers", "ubiksCubeTimer", "phantomleafSolver"),
         "BannerSettings" to listOf("enabled", "safari", "encounters", "contest", "appearance", "placement", "preview"),
         "SafariBannerOptions" to listOf("complete", "biome", "fullParty", "warp", "partyKicked"),
-        "EncountersBanners" to listOf("hideyho", "gems", "food", "feeder", "incense", "coins"),
+        "EncountersBanners" to listOf("hideyho", "gems", "food", "feeder", "incense", "coins", "maxWinMusic"),
         "ContestBanners" to listOf("ticket", "partyReady", "start", "five", "three", "one", "end"),
         "BannerOption" to listOf("enabled", "playback", "text", "color", "duration", "sound", "volume", "pitch", "preview"),
         "PanelAppearanceSettings" to listOf("text", "background", "transparency", "borderEnabled", "border", "expansion"),

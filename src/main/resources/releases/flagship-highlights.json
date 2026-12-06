@@ -1,4 +1,7 @@
 {
+  "5.1.1": [
+    {"audience":"shared", "title":"Party Finder shortcut", "details":"Type /smpf to open Safari Party Finder. /sm partyfinder still works."}
+  ],
   "5.1.0": [
     {"audience":"shared", "title":"Safari Party Finder", "details":"Open /sm partyfinder or Party → Interactions to browse or list a Safari party. Choose a mode and Hotspot setting. Confirmed joins apply the listing’s mode and can show new teammates’ Safari cards."},
     {"audience":"shared", "title":"Miria reward tracking", "details":"Check Miria’s reward summary to start tracking. Observed contests with at least 50 points count after they end. Move and resize the warning in /sm gui. At 28 unclaimed rewards, the mod alerts the party and the leader’s entry guard holds the next run."},

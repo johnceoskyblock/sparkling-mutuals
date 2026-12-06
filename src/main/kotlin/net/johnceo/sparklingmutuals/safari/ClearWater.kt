@@ -30,13 +30,13 @@ object ClearWater {
         // Transparency is stored in chunk meshes. Rebuild once when its effective setting changes.
         if (changed && client.level != null) {
             //? if >=26.2 {
-            /*// Match Reload Chunks: reset the section-update tracker and let extraction
+            // Match Reload Chunks: reset the section-update tracker and let extraction
             // invalidate geometry in the next render frame. Resetting only LevelRenderer
             // discards its meshes while the extractor still considers sections up to date.
             client.levelExtractor.allChanged()
-            *///? } else {
-            client.levelRenderer.allChanged()
-            //? }
+            //? } else {
+            /*client.levelRenderer.allChanged()
+            *///? }
         }
     }
     fun reset() { enabledInWorld = false; opacity = Opacity() }

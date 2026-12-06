@@ -12,7 +12,7 @@
   <a href="https://discord.com/channels/1567856303341051905/1567859199491186749"><img alt="Discord" src="https://img.shields.io/badge/Community-Discord-5865F2?style=for-the-badge&amp;logo=discord&amp;logoColor=white"></a>
 </p>
 
-<p align="center">Minecraft <strong>26.1.2</strong>, <strong>26.2</strong>, and <strong>26.3</strong> · Fabric · Java 25</p>
+<p align="center">Minecraft <strong>26.2</strong> and <strong>26.3</strong> · Fabric · Java 25</p>
 
 ---
 

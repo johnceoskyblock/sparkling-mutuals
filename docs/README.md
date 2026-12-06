@@ -74,7 +74,7 @@ Keep shared run evidence in `SafariRun`; Minecraft event handling belongs in the
 
 Tests under `src/test/kotlin/net/johnceo/sparklingmutuals/` follow the same feature packages. `safari/integration` contains tests spanning multiple Safari features. Name suites after the behavior they protect, rather than an issue number or release. Keep regression tests after implementing a feature.
 
-Run `./gradlew.bat clean buildAllTargets` on Windows; use `./gradlew` on other platforms. A focused suite can be selected with `./gradlew.bat :26.1.2:test --tests '*BeeNestSurveyTest'`. Reports are in `versions/<target>/build/reports/tests/test/`. The shared `src/test` suites run for each target; `buildSrc/src/test` protects packaging and release staging.
+Run `./gradlew.bat clean buildAllTargets` on Windows; use `./gradlew` on other platforms. A focused suite can be selected with `./gradlew.bat :26.2:test --tests '*BeeNestSurveyTest'`. Reports are in `versions/<target>/build/reports/tests/test/`. The shared `src/test` suites run for each target; `buildSrc/src/test` protects packaging and release staging.
 
 Runtime assets, mod metadata and mixin registration remain under `src/main/resources/`. Recorded API responses used by tests belong in `src/test/resources/`. Keep resource names stable when reorganizing code.
 

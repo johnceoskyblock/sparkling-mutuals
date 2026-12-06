@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,6 +9,8 @@ import { standardFiles, standardReleaseNotes, uploadStandardRelease } from '../P
 test('Standard notes preserve shared content and Full Clear while excluding Full-only sections', () => {
   const notes = standardReleaseNotes('# Update\n\nBeta preview.\n### All editions\nShared feature\n### Full and Full No Auto Update\nAutomation only\n#### Nested settings\nHidden\n### Standard\nVisible highlights\n### Full Clear improvements\nShared mode fix\n## Downloads\nFull installation table');
   assert.ok(notes.includes('Beta preview.') && notes.includes('Shared feature'));
+  assert.ok(!notes.includes('### All editions'));
+  assert.ok(!notes.includes('### Standard'));
   assert.ok(notes.includes('Visible highlights') && notes.includes('Shared mode fix'));
   assert.ok(!notes.includes('Automation only') && !notes.includes('Nested settings'));
   assert.ok(!notes.includes('Full installation table') && !notes.includes('## Downloads'));
@@ -18,6 +20,7 @@ test('Standard notes respect heading ancestry and fenced code', () => {
   const notes = standardReleaseNotes('## v1\n### FULL ONLY\nHidden\n```md\n### Standard\nStill hidden\n```\n### Shared\n```md\n### Full\nKeep this example\n```\n### Updater\nHidden updater\n#### Shared\nStill hidden\n### Standard edition\nKept');
   assert.ok(!notes.includes('Still hidden') && !notes.includes('Hidden updater'));
   assert.ok(notes.includes('Keep this example') && notes.includes('Kept'));
+  assert.ok(!notes.includes('### Standard edition'));
 });
 
 test('missing or entirely Full-only changelogs fail closed', () => {
@@ -30,7 +33,7 @@ async function fixture(t, version = '5.1.0') {
   const directory = await mkdtemp(join(tmpdir(), 'sm-modrinth-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const files = [];
-  for (const minecraft of ['26.1.2', '26.2', '26.3']) {
+  for (const minecraft of ['26.2', '26.3']) {
     for (const edition of ['standard', 'full', 'full-no-auto-update']) {
       const suffix = edition === 'standard' ? '' : `-${edition}`;
       const name = `sparkling-mutuals-${version}${suffix}+mc${minecraft}.jar`;
@@ -43,7 +46,7 @@ async function fixture(t, version = '5.1.0') {
   return { directory, tag: `v${version}` };
 }
 
-test('uploads three Standard versions, with separate targets and retry-safe matching', async t => {
+test('uploads two Standard versions, with separate targets and retry-safe matching', async t => {
   const { directory, tag } = await fixture(t);
   const versions = [];
   const project = { id: 'abcdefgh', slug: 'sparklingmutuals' };
@@ -65,9 +68,7 @@ test('uploads three Standard versions, with separate targets and retry-safe matc
     assert.deepEqual(data.file_parts, ['jar']);
     assert.equal(data.primary_file, 'jar');
     assert.deepEqual(data.dependencies.map(item => item.project_id), ['P7dR8mSH', 'Ha28R6CL']);
-    assert.ok(data.changelog.includes('Shared') && data.changelog.includes('Standard line'));
-    assert.ok(!data.changelog.includes('Full line') && !data.changelog.includes('Hidden too'));
-    assert.ok(!data.changelog.includes('## Downloads'));
+    assert.equal(data.changelog, '# Updates\n\nShared\n\nStandard line');
     const jar = body.get('jar');
     assert.equal(jar.name, `sparkling-mutuals-5.1.0+mc${data.game_versions[0]}.jar`);
     const response = { ...data, files: [{ filename: jar.name, hashes: { sha512: createHash('sha512').update(Buffer.from(await jar.arrayBuffer())).digest('hex') } }] };
@@ -77,25 +78,33 @@ test('uploads three Standard versions, with separate targets and retry-safe matc
   const publish = () => uploadStandardRelease({ directory, tag, release, token: 'fake-test-token', request, log() {} });
   await publish();
   assert.deepEqual(versions.map(({ name, version_number }) => [name, version_number]), [
-    ['5.1.0 for 26.1.2', '5.1.0+mc26.1.2'],
     ['5.1.0 for 26.2', '5.1.0+mc26.2'],
     ['5.1.0 for 26.3', '5.1.0+mc26.3'],
   ]);
   versions.pop();
   await publish();
-  assert.equal(versions.length, 3);
+  assert.equal(versions.length, 2);
   const savedNotes = versions[0].changelog;
   versions[0].changelog = '';
   await assert.rejects(publish, /conflicts/);
   versions[0].changelog = savedNotes;
   versions[0].files[0].hashes.sha512 = 'wrong';
   await assert.rejects(publish, /conflicts/);
-  assert.equal(versions.length, 3);
+  assert.equal(versions.length, 2);
 });
 
 test('missing Standard notes stop publication before any Modrinth request', async t => {
   const {directory, tag} = await fixture(t);
   await assert.rejects(uploadStandardRelease({directory,tag,release:{tagName:tag,isDraft:false,isPrerelease:false},token:'fake',request(){assert.fail('contacted Modrinth without notes')}}), /Standard release notes/);
+});
+
+test('rejects a retired Minecraft target in the release manifest', async t => {
+  const {directory, tag} = await fixture(t);
+  const manifestPath = join(directory, 'build-manifest.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  manifest.files.push({ ...manifest.files[0], minecraft: '26.1.2' });
+  await writeFile(manifestPath, JSON.stringify(manifest));
+  await assert.rejects(standardFiles(directory, tag), /must target Minecraft 26\.2 and 26\.3/);
 });
 
 test('validates the release, secret and ZIP artifact hash before any request', async t => {
@@ -106,7 +115,7 @@ test('validates the release, secret and ZIP artifact hash before any request', a
   await assert.rejects(uploadStandardRelease({ directory, tag, release: { ...release, isDraft: true }, token: 'fake', request }), /published GitHub release/);
   await assert.rejects(standardFiles(directory, 'v5.1.0'), /manifest does not match/);
   const files = await standardFiles(directory, tag);
-  assert.equal(files[0].number, '5.1.0-beta.1+mc26.1.2');
+  assert.equal(files[0].number, '5.1.0-beta.1+mc26.2');
   await writeFile(join(directory, files[0].name), 'altered');
   await assert.rejects(uploadStandardRelease({ directory, tag, release, token: 'fake', request }), /hash or size mismatch/);
 });

@@ -9,10 +9,10 @@ import org.spongepowered.asm.mixin.injection.Inject
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo
 
 //? if >=26.2 {
-/*@Mixin(net.minecraft.client.gui.Hud::class)
-*///? } else {
-@Mixin(net.minecraft.client.gui.Gui::class)
-//? }
+@Mixin(net.minecraft.client.gui.Hud::class)
+//? } else {
+/*@Mixin(net.minecraft.client.gui.Gui::class)
+*///? }
 class DoomspiralLotteryHudMixin {
     @Inject(method = ["extractRenderState"], at = [At("HEAD")], cancellable = true)
     private fun renderLottery(graphics: GuiGraphicsExtractor, delta: DeltaTracker, ci: CallbackInfo) {

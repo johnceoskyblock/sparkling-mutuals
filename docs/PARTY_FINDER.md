@@ -1,6 +1,6 @@
 # Safari Party Finder
 
-Open `/sm partyfinder` or **Party → Interactions → Safari Party Finder**. Available in Standard, Full and Full No Auto Update. All editions share one SM listing pool, separate from SBO.
+Open `/sm partyfinder`, `/smpf`, or **Party → Interactions → Safari Party Finder**. Available in Standard, Full and Full No Auto Update. All editions share one SM listing pool, separate from SBO.
 
 The command queues the screen opening until chat submission finishes. The settings button opens it directly and keeps the settings page as its Back destination.
 

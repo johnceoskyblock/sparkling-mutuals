@@ -25,7 +25,7 @@ data class VerifiedJar(override val path: Path, val minecraft: String, val modVe
 data class VerifiedManifest(override val path: Path, override val size: Long, override val sha256: String) : VerifiedAsset
 
 private const val MANIFEST = "build-manifest.json"
-internal val minecraftTargets = setOf("26.1.2", "26.2", "26.3")
+internal val minecraftTargets = setOf("26.2", "26.3")
 
 fun collectDistribution(paths: List<Path>, targets: List<TargetSpec>, modVersion: String, destination: Path,
     editions: Set<Edition> = setOf(Edition.FULL)): List<VerifiedJar> {
@@ -214,7 +214,7 @@ private fun verifyEditionContents(edition: Edition, names: List<String>) {
 
 fun verifyDistribution(paths: List<Path>, targets: List<TargetSpec>, modVersion: String,
     editions: Set<Edition> = setOf(Edition.FULL)): List<VerifiedJar> {
-    require(targets.map { it.minecraft }.toSet() == minecraftTargets && targets.size == minecraftTargets.size) { "Expected exactly three supported targets" }
+    require(targets.map { it.minecraft }.toSet() == minecraftTargets && targets.size == minecraftTargets.size) { "Expected Minecraft 26.2 and 26.3" }
     val count = targets.size * editions.size
     require(count > 0 && paths.size == count && paths.map { it.toAbsolutePath().normalize() }.distinct().size == count) { "Missing or duplicate target JARs" }
     val verified = editions.flatMap { edition ->
@@ -225,10 +225,8 @@ fun verifyDistribution(paths: List<Path>, targets: List<TargetSpec>, modVersion:
         }
     }
     // Platform adapters compile differently, but every target must ship the same feature classes and assets.
-    // Only the 26.1.2 immediate renderer needs this anonymous captured-pose adapter for Iris composition.
-    val immediatePoseAdapter = "net/johnceo/sparklingmutuals/safari/shots/preview/CapsulePreviewRenderer\$render\$captured\$1.class"
     fun contents(path: Path): Map<String, String> = ZipFile(path.toFile()).use { zip ->
-        zip.entries().asSequence().filter { !it.isDirectory && !it.name.startsWith("META-INF/") && it.name != "fabric.mod.json" && it.name != immediatePoseAdapter }
+        zip.entries().asSequence().filter { !it.isDirectory && !it.name.startsWith("META-INF/") && it.name != "fabric.mod.json" }
             .associate { entry -> entry.name to if (entry.name.endsWith(".class")) "class" else
                 zip.getInputStream(entry).use { MessageDigest.getInstance("SHA-256").digest(bytes(it)) }.joinToString("") { "%02x".format(it) } }
     }

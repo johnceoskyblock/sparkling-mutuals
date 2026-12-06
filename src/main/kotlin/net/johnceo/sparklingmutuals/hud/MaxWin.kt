@@ -3,6 +3,7 @@ package net.johnceo.sparklingmutuals.hud
 import java.awt.Color
 import kotlin.math.sqrt
 import net.johnceo.sparklingmutuals.compat.*
+import net.johnceo.sparklingmutuals.config.BannerConfig
 import net.johnceo.sparklingmutuals.safari.SafariAssist
 import net.johnceo.sparklingmutuals.safari.SafariRules
 import net.johnceo.sparklingmutuals.safari.SafariTicketType
@@ -54,7 +55,7 @@ internal class MaxWinState {
     fun reset() { run = null; celebrated = 0; shownAt = null; coins = 0; musicAt = null }
 }
 
-/** Local-only surprise. No commands, settings, party messages or external downloads. */
+/** Local celebration with optional music. */
 internal object MaxWin {
     private val state = MaxWinState()
     private val soundId = Identifier.fromNamespaceAndPath("sparkling-mutuals", "hidden_max_win")
@@ -97,7 +98,7 @@ internal object MaxWin {
                 state.present(System.currentTimeMillis())
             }
         }
-        if (state.musicAt == null) stop(client)
+        if (!BannerConfig.maxWinMusic || state.musicAt == null) stop(client)
         else if (song==null || now-songStartedAt>1000 && !client.soundManager.isActive(song!!)) {
             songStartedAt=now
             song = Song().also { client.soundManager.play(it) }

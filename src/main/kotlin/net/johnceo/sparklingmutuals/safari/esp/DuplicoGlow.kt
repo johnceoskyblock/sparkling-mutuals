@@ -6,10 +6,10 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState
 import net.minecraft.client.renderer.rendertype.RenderTypes
 import net.minecraft.resources.Identifier
 //? if >=26.2 {
-/*import net.minecraft.world.entity.EntityTypes as EntityType
-*///? } else {
-import net.minecraft.world.entity.EntityType
-//? }
+import net.minecraft.world.entity.EntityTypes as EntityType
+//? } else {
+/*import net.minecraft.world.entity.EntityType
+*///? }
 
 /** Outline-only silhouette: no visible replacement block, silverfish model, or world edits. */
 object DuplicoGlow {
