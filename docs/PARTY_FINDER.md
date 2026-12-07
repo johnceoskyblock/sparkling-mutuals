@@ -27,6 +27,14 @@ Listing a party enables automatic invitations for applicants while that listing 
 
 After Hypixel confirms the join and a fresh Mod API roster verifies the expected leader, the client selects the listed Safari mode and Hotspot setting. Both Sparkle Warp types select Sparkle Checks mode; their labels identify the intended Doomspiral/Wumpa run. The finder does not enable host warping, Safari entry or other automation, and it does not overwrite run hotspot assignments.
 
+## Snapshot-led browsing (optimization preview)
+
+The isolated optimization candidate advertises `finder-snapshot-events-v1` independently of requirements support. Full snapshots retain their existing shape and add `serverTime` (epoch milliseconds) plus `events: {heartbeatMillis: 15000, staleMillis: 45000, reconcileMillis: 60000}`. An authenticated socket accepts the existing text `ping` and responds with a full snapshot, including when its visible content version has not changed. Clients must count that response as liveness separately from content-version checks.
+
+A client may reduce the five-second HTTP poll only after applying an initial socket snapshot and while the socket is fresh. Keep a bounded 60-second HTTP reconciliation, resume HTTP fallback on stale/disconnected sockets, and use jittered backoff and `Retry-After`. The server publishes listing/reservation expiry via a deduplicated alarm, so expiry does not depend on another browser polling. Unchanged host heartbeats persist expiry without incrementing the visible version or broadcasting unchanged content; real listing, roster, requirement and request changes still publish full snapshots. Older clients continue using HTTP and the existing endpoints. No listing delta frames or separate TTL endpoint are introduced.
+
+Finder admission counters use conservative durable block reservations; expiry cleanup is amortized. No-op mutations avoid state writes/broadcasts. Listing refresh still persists its updated TTL; this change does not make listings survive without confirmed refreshes. This candidate is not deployed to production and must pass private Full 26.3 and older-client integration before live rollout.
+
 ## Joining player cards
 
 **Party → Interactions → Show joining player's Safari card** defaults **on**, independently of listing options. In a finder party, a newly confirmed teammate triggers the same local card as `/sparkling <player>`, including its existing biome hovers. Existing members are a baseline, duplicate roster refreshes do not repeat cards, and disabling the option does not queue cards for later. Leaving and rejoining can show a new card for that new join.

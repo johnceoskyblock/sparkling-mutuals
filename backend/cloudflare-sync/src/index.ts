@@ -1,3 +1,6 @@
+import {migratePreferences} from './preferences-migration';
+import {CounterReservations} from './counter-reservations';
+import {scheduleAlarm} from './alarm';
 import {CompletionAttachment,receiveCompletion,completionFrame} from './completion';
 import {DurableObject} from 'cloudflare:workers';
 import {issueToken,verifyToken} from './auth';
@@ -12,25 +15,27 @@ function transportVersion(request:Request){
  return version===2||version===3?version:1;
 }
 export default {fetch(request:Request,env:Env){
+ const path=new URL(request.url).pathname;
+ if(!((path==='/v1/auth/uuid/session'||path==='/v1/route')&&request.method==='POST')&&
+    !((path==='/v1/sync'||path==='/v1/completion-sync')&&request.method==='GET'))return json({error:'not found'},404);
  if(new URL(request.url).pathname==='/v1/sync'&&request.headers.get('Upgrade')?.toLowerCase()==='websocket'&&
     transportVersion(request)<Number(env.SYNC_MIN_PROTOCOL??1))
   return Response.json({error:'sync_update_required'},{status:426,headers:{'x-safari-sync-update-required':'true','Cache-Control':'no-store'}});
  return env.COORDINATOR.get(env.COORDINATOR.idFromName('coordinator-v1')).fetch(request);
 }};
 export class Coordinator extends DurableObject<Env> {
+ private counters:CounterReservations;
+ private alarmQueue:Promise<void>=Promise.resolve();
  constructor(ctx:DurableObjectState,env:Env){super(ctx,env);
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, lobby TEXT NOT NULL, renewed INTEGER NOT NULL, routing TEXT NOT NULL, allocation TEXT NOT NULL)');
   ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS rooms_lobby ON rooms(lobby)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS budgets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, count INTEGER NOT NULL)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS backup_fairness (roster TEXT PRIMARY KEY, updated INTEGER NOT NULL, counts TEXT NOT NULL)');
-  ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS hotspot_preferences (roster TEXT NOT NULL, player TEXT NOT NULL, updated INTEGER NOT NULL, ranking TEXT NOT NULL, PRIMARY KEY(roster,player))');
+  migratePreferences(ctx.storage);
+  this.counters=new CounterReservations(ctx.storage.sql);
  }
  private budget(id:string,limit:number,window:number,now:number){
-  const expires=Math.floor(now/window)*window+window,key=id+':'+expires;
-  const old=this.ctx.storage.sql.exec<{count:number}>('SELECT count FROM budgets WHERE id=?',key).toArray()[0]?.count??0;
-  if(old>=limit)return false;
-  this.ctx.storage.sql.exec('DELETE FROM budgets WHERE expires<=?',now);
-  this.ctx.storage.sql.exec('INSERT INTO budgets(id,expires,count) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET count=excluded.count',key,expires,old+1);return true;
+  return this.counters.take(id,limit,window,now);
  }
  private load(id:string){const row=this.ctx.storage.sql.exec<{routing:string;allocation:string}>('SELECT routing,allocation FROM rooms WHERE id=?',id).toArray()[0];return row?{routing:JSON.parse(row.routing) as RouteRoom,allocation:Allocation.restore(JSON.parse(row.allocation))}:null;}
  private cachedPreferences(roster:string[],now:number):Record<string,Biome[]>{
@@ -115,11 +120,15 @@ export class Coordinator extends DurableObject<Env> {
  }
  private completionSockets(room:string){return this.ctx.getWebSockets().filter(ws=>{const s=ws.deserializeAttachment() as CompletionAttachment;return s?.channel==='completion'&&s.room===room&&s.expires>Date.now();});}
  private validCompletion(s:CompletionAttachment,now:number){const r=this.load(s.room)?.routing,m=r?.members[s.self];return !!r&&!!m&&!m.retired&&m.nonce===s.nonce&&r.roster.join()===s.roster.join()&&now-r.renewed<600000&&now<s.expires;}
- private async schedule(){
+ private schedule(){
+  const operation=this.alarmQueue.then(()=>this.scheduleNow());
+  this.alarmQueue=operation.catch(()=>{});return operation;
+ }
+ private async scheduleNow(){
   const now=Date.now();let next=Infinity;
   for(const ws of this.ctx.getWebSockets()){const s=ws.deserializeAttachment() as Attachment;if(s.expires<=now)continue;next=Math.min(next,s.expires);if((s as any).channel==='completion')continue;const r=this.room(s.room);if(r?.ready&&r.allocation.due!==null)next=Math.min(next,Math.max(now+1,r.allocation.due));
    for(const at of Object.values(r?.allocation.assignedAt??{}))if(at+2000>now)next=Math.min(next,at+2000);}
-  if(Number.isFinite(next))await this.ctx.storage.setAlarm(next);else await this.ctx.storage.deleteAlarm();
+  await scheduleAlarm(this.ctx.storage,next);
  }
  async fetch(req:Request):Promise<Response>{
   const now=Date.now(),url=new URL(req.url);

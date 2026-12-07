@@ -2,6 +2,7 @@
 import { issueToken, verifyToken } from "./finder-auth.js";
 import { FinderStore, FinderError, need, name, id, obj, parseDraft } from "./finder-model.js";
 import { verifyFinderIdentity } from './finder-identity.js';
+import { CounterReservations } from './counter-reservations.js';
 const json = (v, status = 200) => Response.json(v, { status, headers: { "Cache-Control": "no-store" } });
 const prefix = "/v1/party-finder";
 async function requestBody(req, limit = 4096) {
@@ -42,21 +43,57 @@ class PartyFinder {
     const raw = ctx.storage.sql.exec("SELECT value FROM finder_state WHERE id=1").toArray()[0];
     this.store = new FinderStore(raw ? JSON.parse(raw.value) : void 0);
     this.version = raw ? JSON.parse(raw.value).version ?? 0 : 0;
+    this.persisted = raw?.value;
+    this.visible = this.visibleState();
+    this.counters = new CounterReservations(ctx.storage.sql);
+    this.cleanupAt = 0;
+    this.alarmQueue = Promise.resolve();
   }
   budget(key, limit, window, now) {
-    const expires = Math.floor(now / window) * window + window, k = key + ":" + expires;
-    const count = this.ctx.storage.sql.exec("SELECT count FROM finder_budgets WHERE id=?", k).toArray()[0]?.count ?? 0;
-    need(count < limit, "rate_limited");
-    this.ctx.storage.sql.exec("DELETE FROM finder_budgets WHERE expires<=?", now);
-    this.ctx.storage.sql.exec("INSERT INTO finder_budgets VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET count=excluded.count", k, expires, count + 1);
+    need(this.counters.take(key,limit,window,now), "rate_limited");
+  }
+  visibleState() {
+    return JSON.stringify({listings:this.store.listings.map(({updated,...row})=>row).sort((a,b)=>a.id.localeCompare(b.id)),
+      joins:[...this.store.joins].sort((a,b)=>a.id.localeCompare(b.id))});
   }
   save(notify = true) {
-    this.version++;
-    this.ctx.storage.sql.exec("INSERT INTO finder_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value", JSON.stringify({ ...this.store.snapshot(), version: this.version }));
-    if (notify) this.broadcast();
+    const visible=this.visibleState(),changed=visible!==this.visible;
+    if(changed)this.version++;
+    const encoded=JSON.stringify({...this.store.snapshot(),version:this.version});
+    if(encoded!==this.persisted){
+      this.ctx.storage.sql.exec("INSERT INTO finder_state VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",encoded);
+      this.persisted=encoded;
+    }
+    this.visible=visible;
+    this.schedule();
+    if(notify&&changed)this.broadcast();
+  }
+  expire(now) {
+    this.store.prune(now);
+    if(this.visibleState()!==this.visible)this.save();
+  }
+  schedule() {
+    const operation=this.alarmQueue.then(async()=>{
+      const deadlines=this.store.listings.map(p=>p.updated+120000).concat(this.store.joins.map(r=>r.expires),
+        this.ctx.getWebSockets().filter(ws=>ws.readyState===1).map(ws=>ws.deserializeAttachment()?.expires).filter(Number.isFinite));
+      const next=deadlines.length?Math.max(Date.now()+1,Math.min(...deadlines)):Infinity;
+      const old=await this.ctx.storage.getAlarm();
+      // Keep an already scheduled earlier wake: it will recheck the persisted TTL.
+      // Extending a heartbeat must not turn into another alarm write every 30 seconds.
+      if(Number.isFinite(next)){if(old===null||old<=Date.now()||old>next)await this.ctx.storage.setAlarm(next);}
+      else if(old!==null)await this.ctx.storage.deleteAlarm();
+    });
+    this.alarmQueue=operation.catch(()=>{});this.ctx.waitUntil(operation);
+  }
+  alarm() {
+    const now=Date.now();this.expire(now);
+    for(const ws of this.ctx.getWebSockets())if(ws.deserializeAttachment()?.expires<=now)ws.close(1008,"Session expired");
+    this.schedule();
   }
   state(self, now) {
-    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version, capabilities: ["socket-join-v1", "listing-requirements-v1"] };
+    return { parties: this.store.listings, requests: this.store.joins.filter(r=>r.host===self||r.guest===self), self, version: this.version,
+      capabilities: ["socket-join-v1", "listing-requirements-v1", "finder-snapshot-events-v1"],
+      events:{heartbeatMillis:15000,staleMillis:45000,reconcileMillis:60000},serverTime:now };
   }
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {
@@ -79,11 +116,14 @@ class PartyFinder {
     try {
       need(this.env.FINDER_ENABLED === "true", "finder_not_deployed");
       need(this.env.FINDER_TOKEN_SECRET?.length >= 32, "not_configured");
+      this.expire(now);
       const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(this.env.FINDER_TOKEN_SECRET + ":finder:" + (req.headers.get("CF-Connecting-IP") ?? "local")));
       this.budget("ip:" + Array.from(new Uint8Array(hash)).join("."), 180, 6e4, now);
-      this.ctx.storage.sql.exec("DELETE FROM finder_challenges WHERE expires<=?", now);
-      this.ctx.storage.sql.exec("DELETE FROM finder_profile_challenges WHERE expires<=?", now);
-      this.ctx.storage.sql.exec("DELETE FROM finder_names WHERE expires<=?", now);
+      if(now>=this.cleanupAt){
+        for(const table of ['finder_challenges','finder_profile_challenges','finder_names'])
+          this.ctx.storage.sql.exec(`DELETE FROM ${table} WHERE id IN (SELECT id FROM ${table} WHERE expires<=? LIMIT 128)`,now);
+        this.cleanupAt=now+60000;
+      }
       let body = {};
       if (req.method === "POST") body = await requestBody(req, path === '/auth/profile' ? 16384 : 4096);
       if (path === "/auth/start" && req.method === "POST") {
@@ -136,6 +176,7 @@ class PartyFinder {
         this.ctx.acceptWebSocket(pair[1], [self]);
         pair[1].serializeAttachment({ self, expires: identity.expires });
         pair[1].send(JSON.stringify(this.state(self, now)));
+        this.schedule();
         return new Response(null, { status: 101, webSocket: pair[0] });
       }
       if (path === "/state" && req.method === "GET") return json(this.state(self, now));
@@ -162,6 +203,7 @@ class PartyFinder {
         need(body.type === 'join');
         requestId = id(body.requestId);
         const a = ws.deserializeAttachment(), now = Date.now();
+        this.expire(now);
         need(a && a.expires > now, 'unauthorized');
         const identity = this.ctx.storage.sql.exec("SELECT name,expires FROM finder_names WHERE id=?", a.self).toArray()[0];
         need(identity && identity.expires > now, 'unauthorized');
@@ -176,6 +218,7 @@ class PartyFinder {
       return;
     }
     if (message === "ping") try {
+      this.expire(Date.now());
       const a = ws.deserializeAttachment();
       if (a.expires <= Date.now()) ws.close(1008, "Session expired");
       else if ((a.nextPing ?? 0) <= Date.now()) {
@@ -189,6 +232,7 @@ class PartyFinder {
   }
   webSocketClose(ws) {
     ws.close(1e3, "Closed");
+    this.schedule();
   }
 }
 export {
