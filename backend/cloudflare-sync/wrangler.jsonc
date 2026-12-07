@@ -6,5 +6,5 @@
  "durable_objects":{"bindings":[{"name":"COORDINATOR","class_name":"Coordinator"}]},
  "migrations":[{"tag":"v1","new_sqlite_classes":["Coordinator"]}],
  "vars":{"BACKUP_ENABLED":"true"},
- "observability":{"enabled":false}
+ "observability":{"enabled":true,"logs":{"enabled":true,"invocation_logs":false,"persist":true},"traces":{"enabled":false}}
 }
