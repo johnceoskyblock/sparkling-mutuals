@@ -1,4 +1,7 @@
 {
+  "5.2.0": [
+    {"audience":"shared", "title":"Hotspot assignments in party chat", "details":"Under Party → Interactions, enable Announce all Hotspot assignments in party chat to send one message per player when you lead a Hotspot run."}
+  ],
   "5.1.1": [
     {"audience":"shared", "title":"Party Finder shortcut", "details":"Type /smpf to open Safari Party Finder. /sm partyfinder still works."}
   ],
