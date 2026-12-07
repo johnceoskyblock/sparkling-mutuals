@@ -56,7 +56,7 @@ class PartyFinder {
     if (notify) this.broadcast();
   }
   state(self, now) {
-    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version, capabilities: ["socket-join-v1"] };
+    return { parties: this.store.list(now), requests: this.store.requests(self, now), self, version: this.version, capabilities: ["socket-join-v1", "listing-requirements-v1"] };
   }
   broadcast() {
     for (const ws of this.ctx.getWebSockets()) {

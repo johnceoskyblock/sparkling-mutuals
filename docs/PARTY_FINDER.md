@@ -11,7 +11,15 @@ The primary Finder supports signed profile proof. A real account has authenticat
 - **Hotspot party** checkbox.
 - **Unique**, **Full Clear**, **Sparkle Checks**, **Sparkle Warp: Doomspiral**, or **Sparkle Warp: Wumpa**.
 
-No stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse and filter listings here. Select **Create / My Party** to choose a mode and Hotspot setting in a separate menu; a successful creation returns to the unfiltered browser. Existing listings can also be updated or removed there.
+No enforced stat requirements, ticket restrictions or biome-role selection. Parties have up to four players. Browse and filter listings here. Select **Create / My Party** to choose a mode and Hotspot setting in a separate menu; a successful creation returns to the unfiltered browser. Existing listings can also be updated or removed there.
+
+### Advisory requirements (isolated preview)
+
+The private preview adds optional minimum Safari Level and Masterful Capture Balls, Eagle Pet and Majestic Belt requests. These describe the host's preferences; the backend does not verify stats or gear or reject joins for missing them. This addition is not deployed to production.
+
+The `listing-requirements-v1` capability advertises support. Publish drafts and listing responses accept `minimumSafariLevel` as an integer from 1 to 2147483647, omitted for Any. `requiredGear` is an optional array of unique stable IDs: `masterful_capture_balls`, `eagle_pet`, `majestic_belt`. Omission or `[]` means no gear requirements. The backend returns IDs in that canonical order; nulls, unknown IDs, duplicates and invalid levels are rejected.
+
+An unchanged heartbeat keeps the listing revision and reservations. Changing or clearing either requirement changes the revision and invalidates prior reservations, like a mode change. A legacy publish omitting both fields creates or resets an unrestricted listing; legacy joins remain supported. Requirements use the existing separate Finder JSON state and require no new namespace or migration. Socket and HTTP state return the same fields.
 
 Join requests use the Finder WebSocket when the server advertises support; otherwise they use the existing HTTP path. If a socket request is unanswered, the HTTP retry uses the same reservation. A real matching invite from the requested host can be accepted while the request is pending or acknowledged, provided the party checks still pass. Automatic commands retain the shared 500 ms spacing.
 
