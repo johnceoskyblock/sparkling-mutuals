@@ -112,10 +112,10 @@ class HotspotAssignments(private val wins: MutableMap<String,Int> = mutableMapOf
         finish(resultMap)
         return finalAssignment
     }
-    /** Only the leader sends instructions, once per uncoordinated member per run. */
-    fun notifications(leader: Boolean, self: String): List<Pair<String,SafariBiome>> {
+    /** Only the leader sends instructions once per eligible member per run. */
+    fun notifications(leader: Boolean, self: String, announceAll: Boolean = false): List<Pair<String,SafariBiome>> {
         if(!leader) return emptyList()
-        return allocated.orEmpty().filterKeys { it!=self.lowercase() && it !in coordinated && it in reports && it !in notified }
+        return allocated.orEmpty().filterKeys { it !in notified && (announceAll || (it!=self.lowercase() && it !in coordinated && it in reports)) }
             .map { (name,biome) -> notified.add(name); name to biome }
     }
     companion object {

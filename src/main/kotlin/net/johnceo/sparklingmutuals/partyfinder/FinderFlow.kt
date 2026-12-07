@@ -8,7 +8,7 @@ enum class FinderMode(val key:String,val label:String,val mode:SafariMode) {
  companion object {fun from(key:String)=entries.firstOrNull{it.key==key}}
 }
 data class FinderRequest(val id:String,val host:String,val guest:String,val name:String,val expires:Long,val status:String,val mode:String,val hotspot:Boolean,val hostName:String)
-data class FinderParty(val id:String,val name:String,val mode:String,val hotspot:Boolean,val members:List<String>,val revision:String)
+data class FinderParty(val id:String,val name:String,val mode:String,val hotspot:Boolean,val members:List<String>,val revision:String,val requirements:FinderRequirements=FinderRequirements())
 data class FinderChoice(val mode:SafariMode,val hotspot:Boolean,val label:String)
 /** A request is consent only for its advertised host, for its bounded lifetime. */
 class FinderFlow {

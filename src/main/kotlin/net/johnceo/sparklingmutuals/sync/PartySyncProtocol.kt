@@ -85,14 +85,14 @@ internal class PartySyncState(val self: String, roster: Set<String>) {
     fun assignmentClient(player: String) { if(player in roster) assignmentClients.add(player) }
     fun knownAssignmentClients()=assignmentClients.toSet()
     /** The roster contains non-mod players too; only positive client evidence suppresses chat. */
-    fun assignmentInstructions(now: Long): List<Notification> {
+    fun assignmentInstructions(now: Long, announceAll: Boolean = false): List<Notification> {
         val run=serverRun ?: return emptyList()
         if(!authority || conflict) return emptyList()
         locks.keys.forEach { instructionGrace.putIfAbsent(it,now) }
         val requested=notifications.associateBy { it.player }
         return locks.mapNotNull { (player,biome) ->
-            if(player in assignmentClients || wasInstructed(player,biome) ||
-                now-(instructionGrace[player] ?: now)<2_000) null
+            if(wasInstructed(player,biome) || (!announceAll && (player in assignmentClients ||
+                now-(instructionGrace[player] ?: now)<2_000))) null
             else requested[player] ?: Notification("$run:$player",player,biome)
         }
     }

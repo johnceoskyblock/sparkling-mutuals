@@ -292,12 +292,13 @@ object SafariPartySync {
         if(ConfigManager.hotspotAnnouncer && current.authority && !current.conflict && matchingParty && transport.ready &&
             (!transport.backup || entryDiscoveries.snapshot(transport.roomStatus().generation)!=null) &&
             PartyManager.isLeader(client.player!!.uuid.toString()) && current.leader==current.self && now-lastInstructionAt>=500) {
-            val notice=current.assignmentInstructions(now).firstOrNull {
-                it.player != current.self && it.id !in current.sentNotifications &&
+            val announceAll=ConfigManager.announceAllHotspotAssignments
+            val notice=current.assignmentInstructions(now,announceAll).firstOrNull {
+                (announceAll || it.player != current.self) && it.id !in current.sentNotifications &&
                     !current.wasInstructed(it.player,it.biome)
             }
             notice?.let { notice ->
-                val name=name(client,notice.player) ?: return@let
+                val name=if(notice.player==current.self) client.player!!.name.string else name(client,notice.player) ?: return@let
                 if (!PartyManager.sendPartyChat(client, "$name you are assigned ${notice.biome.label} biome!")) return@let
                 current.sentNotifications.add(notice.id);lastInstructionAt=now
                 current.markInstructed(notice.player,notice.biome)
