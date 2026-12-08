@@ -17,6 +17,8 @@ import net.johnceo.sparklingmutuals.safari.SafariEntryPresence
 import net.johnceo.sparklingmutuals.safari.SafariIsland
 import net.johnceo.sparklingmutuals.safari.automation.SafariDowntime
 import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.PlayerInfo
+import net.minecraft.world.level.GameType
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
@@ -130,7 +132,7 @@ object ContestTracker {
             PartyManager.sendPartyChat(client, "New Contest Started!")
         }
         if (skyblock) {
-            readSidebar(client)
+            readContestScore(client)
             announceTicket(client)
             if (PartyManager.hasInfo) {
                 val teammates = others.toSet()
@@ -192,14 +194,19 @@ object ContestTracker {
     fun betweenContests(): Boolean =
         secondsToEnd() == 0
 
-    private fun readSidebar(client: Minecraft) {
-        // A ticket requires a currently observed Miria tier, never a retained row from another area.
-        val match = MiriaContestFilter.miriaLines(SkyblockSidebar.lines(client)).firstNotNullOfOrNull { line ->
-            TIER_ROW.find(line)?.takeIf { isTierName(it.groupValues[1]) }
+    private fun readContestScore(client: Minecraft) {
+        val sidebar = scoreFrom(SkyblockSidebar.lines(client))
+        val observation = sidebar?.takeIf { it.second >= points } ?: run {
+            // Use the server's listed Tab entries in the same order as the overlay.
+            val tab = client.connection?.listedOnlinePlayers.orEmpty()
+                .sortedWith(compareBy<PlayerInfo> { it.gameMode == GameType.SPECTATOR }
+                    .thenByDescending { it.tabListOrder }
+                    .thenBy { it.team?.name.orEmpty() }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.profile.name })
+                .map { it.tabListDisplayName?.string ?: it.profile.name }
+            scoreFrom(tab)
         } ?: return
-        val observedTier = match.groupValues[1]
-        val observedPoints = parseInt(match.groupValues[2])
-        if (!observeScore(observedTier, observedPoints)) return
+        if (!observeScore(observation.first, observation.second)) return
 
         if (
             tier.isNotEmpty() &&
@@ -320,6 +327,14 @@ object ContestTracker {
 
     fun formatRemaining(seconds: Int): String =
         String.format("%d:%02d", seconds / 60, seconds % 60)
+
+    internal fun scoreFrom(lines: List<String>): Pair<String, Int>? =
+        MiriaContestFilter.miriaLines(lines).firstNotNullOfOrNull { line ->
+            val match = TIER_ROW.find(line) ?: return@firstNotNullOfOrNull null
+            val bracket = match.groupValues[1]
+            val score = parseInt(match.groupValues[2])
+            if (isTierName(bracket) && score >= 0) bracket to score else null
+        }
 
     private fun isTierName(word: String): Boolean {
         val upper = word.uppercase()
