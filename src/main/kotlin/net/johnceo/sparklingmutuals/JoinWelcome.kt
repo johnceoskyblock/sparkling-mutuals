@@ -67,7 +67,8 @@ object JoinWelcome {
             text("  ").append(command("/sparkle", "Select Sparkle mode")).append("  Sparkle run mode."),
             text("  ").append(command("/hotspot", "Toggle hotspot assigning")).append("  Hotspot assigning; pair with a mode for more profit."),
             text("  ").append(command("/sm gui", "Move and resize HUDs")).append(" HUD layout   ")
-                .append(command("/sm history", "Open runs, bests and stats")).append(" History")
+                .append(command("/sm history", "Open runs, bests and stats")).append(" History"),
+            text("  ").append(command("/smpf", "Open Safari Party Finder")).append(" Party Finder")
             ))
             updateTag?.let { tag ->
                 val url = URI.create("${ModUpdates.REPOSITORY}/releases/tag/$tag")

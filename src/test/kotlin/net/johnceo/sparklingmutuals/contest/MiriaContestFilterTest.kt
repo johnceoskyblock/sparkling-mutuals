@@ -4,6 +4,12 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class MiriaContestFilterTest {
+    @Test fun `score reads the Miria section from tab`() {
+        assertEquals("UNCOMMON" to 297, ContestTracker.scoreFrom(listOf(
+            "Skills:", "Hunting 50: MAX", "§eMiria’s Contest:", "  §aUNCOMMON with 297", "Rare requires +703"
+        )))
+        assertEquals(null, ContestTracker.scoreFrom(listOf("Miria’s Contest:", "RARE with —", "Agatha’s Contest:", "RARE with 1000")))
+    }
     @Test fun `Miria rows exclude Agatha when both are visible`() {
         assertEquals(listOf("UNCOMMON: 400", "Time Left: 4:00"), MiriaContestFilter.miriaLines(listOf(
             "Agatha's Contest", "RARE: 1000", "Time Left: 8:00", "§aMiria’s Contest:", "§bUNCOMMON: 400", "Time Left: 4:00")))
