@@ -14,16 +14,16 @@ internal object ArmadilloAreas {
     }
 
     private val areas = listOf(
-        Area("Top Hill", Vec3(-98.93, 95.0, 21.21)),
-        Area("Near Right Lake", Vec3(-129.81, 81.0, 34.66)),
-        Area("Back", Vec3(-147.24, 84.0, 62.52), 10.0),
-        Area("Back", Vec3(-140.5, 90.5, 68.5), 10.0),
-        Area("Ground", Vec3(-130.55, 54.0, 81.12)),
-        Area("Ground", Vec3(-112.42, 54.0, 80.82)),
-        Area("Ground", Vec3(-103.10, 57.0, 63.28)),
+        Area("Low 1", Vec3(-103.0, 57.0, 63.0)),
+        Area("Low 2", Vec3(-111.0, 54.0, 81.0)),
+        Area("Low 3", Vec3(-132.0, 54.0, 82.0)),
+        Area("Cart 1", Vec3(-129.0, 81.0, 34.0)),
+        Area("Cart 2", Vec3(-99.0, 95.0, 20.0)),
+        Area("Fish 1", Vec3(-61.0, 86.0, 81.0)),
+        Area("Fish 2", Vec3(-73.0, 86.0, 91.0)),
+        Area("Back 1", Vec3(-140.0, 90.0, 68.0), 10.0),
+        Area("Back 2", Vec3(-154.0, 82.0, 58.0), 10.0),
         Area("Underground", Vec3(-95.98, 39.0, 76.84)),
-        Area("Left Side Lake", Vec3(-62.22, 86.0, 80.64)),
-        Area("Left Side Lake", Vec3(-73.30, 86.0, 91.49)),
     )
 
     fun nameAt(position: Vec3): String? = areas
@@ -69,8 +69,8 @@ internal object ArmadilloLocator {
     private fun foodColor(food: ScrappyFood) = SafariEspConfig.rgb(SafariEspConfig.scrappyFoodColors.getValue(food))
 
     fun preview() = HudPanel("Armadillos 1/3", rows = listOf(
-        HudRow("Top Hill", "Wheat", valueColor = foodColor(ScrappyFood.WHEAT), complete = true, preserveValueColor = true),
-        HudRow("Back", "Fish", valueColor = foodColor(ScrappyFood.FISH), icon = null, preserveValueColor = true),
-        HudRow("Left Side Lake", "Food unknown", valueColor = HudRow.GRAY, icon = null),
+        HudRow("Cart 2", "Wheat", valueColor = foodColor(ScrappyFood.WHEAT), complete = true, preserveValueColor = true),
+        HudRow("Back 1", "Fish", valueColor = foodColor(ScrappyFood.FISH), icon = null, preserveValueColor = true),
+        HudRow("Fish 2", "Food unknown", valueColor = HudRow.GRAY, icon = null),
     ))
 }
