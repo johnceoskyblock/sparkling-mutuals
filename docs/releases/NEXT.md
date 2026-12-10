@@ -1,8 +1,7 @@
-## v5.2.3
+## v5.2.4
 
 ### All editions
 
-- Fixed the Miria contest tracker so Basic Ticket readiness uses the latest valid score and bracket, even when Hypixel corrects the score downward.
-- Start each new contest at zero until a fresh score arrives, and ignore leftover scores during the break.
+- The Armadillo Locator now labels Scrappy sightings by numbered Low, Cart, Fish, and Back spots, so nearby spawns are easier to tell apart.
 
 Supports Minecraft **26.2** and **26.3**.
