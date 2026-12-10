@@ -28,6 +28,10 @@ class PartyRosterState {
 object PartyRosterSignals {
     internal enum class Change { LEADER, MEMBERS }
     private val name = "(?:\\[[^]\\r\\n]+]\\s*)*[A-Za-z0-9_]{1,16}"
+    private val joined = Regex("""^(?:\[[^]\r\n]+]\s*)*([A-Za-z0-9_]{1,16}) joined the party[.!]$""")
+    internal fun joinedPlayer(text: String): String? =
+        joined.matchEntire(text.replace(Regex("§."), "").trim())?.groupValues?.get(1)
+
     private val leaderMessages = listOf(
         Regex("^$name has promoted $name to Party Leader[.!]?$"),
         Regex("^The party was transferred to $name(?: by $name)?[.!]?$"))

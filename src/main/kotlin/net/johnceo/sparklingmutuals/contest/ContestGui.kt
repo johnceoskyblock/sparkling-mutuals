@@ -61,6 +61,7 @@ class ContestGui(private val parent: Screen? = null) : Screen(Component.literal(
             SafariHud.SPLITS to SafariPanels.splitsPreview(),
             SafariHud.UBIKS_CUBE to net.johnceo.sparklingmutuals.skyblock.UbiksCubeTimer.preview(),
             SafariHud.MISSING to SafariPanels.missing(run, SafariBiome.FOREST, ConfigManager.countUniqueOnly, 3),
+            SafariHud.ARMADILLOS to net.johnceo.sparklingmutuals.safari.ui.ArmadilloLocator.preview(),
             SafariHud.PROFITABLE to net.johnceo.sparklingmutuals.safari.ui.ProfitableChecklist.preview(),
             SafariHud.LAKE_CLEARED to net.johnceo.sparklingmutuals.safari.LakeClearAlert.preview(),
             SafariHud.OBJECTIVES to SafariPanels.objectivesPreview(),

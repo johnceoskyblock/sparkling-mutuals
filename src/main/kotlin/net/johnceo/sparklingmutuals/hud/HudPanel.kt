@@ -17,12 +17,12 @@ data class HudIconCount(val icon: UiIcons.Kind,val count: Int,val color: Int)
 data class HudRow(val label: String = "", val value: String? = null, val color: Int = WHITE,
     val valueColor: Int = color, val fraction: Float? = null,
     val icon: UiIcons.Kind? = UiIcons.forLabel(label), val complete: Boolean? = null, val gems: List<Int> = emptyList(),
-    val completedIcon: UiIcons.Kind = UiIcons.Kind.CHECK, val counters: List<HudIconCount> = emptyList()) {
+    val completedIcon: UiIcons.Kind = UiIcons.Kind.CHECK, val counters: List<HudIconCount> = emptyList(), val preserveValueColor: Boolean = false) {
     val displayIcon get() = when(complete) { true -> completedIcon; false -> UiIcons.Kind.CROSS; null -> icon }
     val protectedColor get() = label in fixedColors ||
         SafariRules.strip(label).trimStart('✓', '✕', '?', '×', ' ') in critterColors
     fun labelColor(style: PanelStyle)=if(!style.labels.enabled || protectedColor) color else style.labels.resolve(color)
-    fun numberColor(style: PanelStyle)=if(!style.values.enabled || protectedColor) valueColor else style.values.resolve(valueColor)
+    fun numberColor(style: PanelStyle)=if(!style.values.enabled || protectedColor || preserveValueColor) valueColor else style.values.resolve(valueColor)
     companion object {
         const val WHITE = -1
         val GRAY = 0xFFAAAAAA.toInt()
@@ -118,7 +118,7 @@ open class HudPanel(val title: String, val titleColor: Int = HudRow.GOLD, val ro
             }
             row.value?.let {
                 graphics.text(font, it, w - 6 - metrics.valueWidths[index], top,
-                    if (protected) row.valueColor else style.values.resolve(row.valueColor), shadow)
+                    row.numberColor(style), shadow)
             }
             row.fraction?.let { fraction ->
                 val left = w - 6 - metrics.valueColumnWidth - 6 - 34

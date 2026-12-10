@@ -80,12 +80,13 @@ object ContestTracker {
     private var complete = false
     private var completedWindow = -1L
     private var points = -1
+    private var latestScore: Pair<String, Int>? = null
     private var tier = ""
     private var scope: String? = null
 
     private val warnedMinutes = linkedSetOf<Int>()
     private data class Progress(val window: Long, val seconds: Int, val complete: Boolean,
-        val completedWindow: Long, val points: Int, val tier: String, val warnings: Set<Int>, val ticketMode: Int)
+        val completedWindow: Long, val points: Int, val tier: String, val warnings: Set<Int>, val ticketMode: Int, val latestScore: Pair<String, Int>?)
     private val retained = mutableMapOf<String, Progress>()
 
     /** Completion and sidebar evidence belong to one player/profile, including while tracking is disabled. */
@@ -94,16 +95,16 @@ object ContestTracker {
         val currentWindow = absoluteWindow(now)
         scope?.takeIf { windowKey == currentWindow }?.let {
             retained[it] = Progress(windowKey, secondsIntoWindow, complete, completedWindow, points, tier,
-                warnedMinutes.toSet(), selectedTicketMode)
+                warnedMinutes.toSet(), selectedTicketMode, latestScore)
         }
         retained.entries.removeIf { it.value.window != currentWindow }
         scope = owner
         complete = false; completedWindow = -1L; windowKey = -1L
-        points = -1; tier = ""; tickCounter = 0; warnedMinutes.clear()
+        points = -1; tier = ""; latestScore = null; tickCounter = 0; warnedMinutes.clear()
         owner?.let(retained::get)?.let { saved ->
             windowKey = saved.window; secondsIntoWindow = saved.seconds
             complete = saved.complete; completedWindow = saved.completedWindow
-            points = saved.points; tier = saved.tier; warnedMinutes.addAll(saved.warnings)
+            points = saved.points; tier = saved.tier; latestScore = saved.latestScore; warnedMinutes.addAll(saved.warnings)
             selectedTicketMode = saved.ticketMode
         }
     }
@@ -178,6 +179,7 @@ object ContestTracker {
         complete = false
         warnedMinutes.clear()
         points = -1
+        latestScore = null
         tier = ""
 
         if (!first) {
@@ -196,7 +198,7 @@ object ContestTracker {
 
     private fun readContestScore(client: Minecraft) {
         val sidebar = scoreFrom(SkyblockSidebar.lines(client))
-        val observation = sidebar?.takeIf { it.second >= points } ?: run {
+        val observation = sidebar ?: run {
             // Use the server's listed Tab entries in the same order as the overlay.
             val tab = client.connection?.listedOnlinePlayers.orEmpty()
                 .sortedWith(compareBy<PlayerInfo> { it.gameMode == GameType.SPECTATOR }
@@ -240,7 +242,9 @@ object ContestTracker {
     }
     /** Contest points increase within a profile/window; reconnect placeholders must not replace them. */
     internal fun observeScore(observedTier: String, observedPoints: Int): Boolean {
-        if (observedPoints < 0 || observedPoints < points) return false
+        if (observedPoints < 0) return false
+        latestScore = observedTier to observedPoints
+        if (observedPoints < points) return false
         tier = observedTier; points = observedPoints
         return true
     }
@@ -314,8 +318,10 @@ object ContestTracker {
         Math.floorDiv(time.toEpochSecond(java.time.ZoneOffset.UTC) - FIRST_START_MINUTE * 60, WINDOW_SECONDS.toLong())
 
     fun currentTier(): String = tier
+    fun hudTier(): String = latestScore?.first.orEmpty()
 
     fun currentPoints(): Int = points
+    fun hudPoints(): Int = latestScore?.second ?: -1
     internal fun rewardScoreObservation(expectedScope: String): Pair<Long,Int>? =
         if(scope.equals(expectedScope, ignoreCase = true) && windowKey==absoluteWindow(java.time.LocalDateTime.now()) && secondsIntoWindow>=STALE_GUARD_SECONDS && points>=50)
             windowKey to points else null

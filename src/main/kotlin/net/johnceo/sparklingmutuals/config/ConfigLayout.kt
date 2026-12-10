@@ -32,6 +32,7 @@ object HudConfigLinks {
             net.johnceo.sparklingmutuals.hud.SafariHud.DEVELOPER -> SettingsTarget(huds, emptyList())
             net.johnceo.sparklingmutuals.hud.SafariHud.PROGRESS -> SettingsTarget(huds,listOf("progressHud","enabled"))
             net.johnceo.sparklingmutuals.hud.SafariHud.SPLITS -> SettingsTarget(huds,listOf("splitsHud","enabled"))
+            net.johnceo.sparklingmutuals.hud.SafariHud.ARMADILLOS -> SettingsTarget(huds,listOf("armadilloHud","enabled"))
             net.johnceo.sparklingmutuals.hud.SafariHud.PROFITABLE -> SettingsTarget(huds,listOf("profitableHud","enabled"))
             net.johnceo.sparklingmutuals.hud.SafariHud.LAKE_CLEARED -> SettingsTarget(huds,listOf("lakeClearedHud","enabled"))
             net.johnceo.sparklingmutuals.hud.SafariHud.MISSING -> SettingsTarget(huds,listOf("missingHud","enabled"))

@@ -135,7 +135,7 @@ class SafariSettings {
         @JvmField @ConfigOption(name = "Safari Party Finder", desc = "Browse or list Safari parties. Automatically invites and accepts only active finder requests.")
         @ConfigEditorButton(buttonText = "Open finder")
         val partyFinder = Runnable { net.johnceo.sparklingmutuals.partyfinder.PartyFinderScreen.open() }
-        @JvmField @ConfigOption(name = "Show joining player\u0027s Safari card", desc = "Show /sparkling information locally for joining players in a finder party. Does not post to party chat.")
+        @JvmField @ConfigOption(name = "Show party join lookup buttons", desc = "Show clickable Tickets and Unique Sparklings buttons when a player joins your party. Results appear in your chat.")
         @ConfigEditorBoolean var showJoinCards = ConfigManager.finderJoinCards
         @JvmField @ConfigOption(name = "Biome Hotspot Preferences", desc = "Rank the biomes to break ties between players with the same hotspot and win count.")
         @ConfigEditorButton(buttonText = "Edit priorities")
@@ -504,6 +504,7 @@ class SafariSettings {
         @JvmField @ConfigOption(name = "Run progress", desc = "Track overall and per-biome completion, time and profit.") @Accordion val progressHud=ProgressHudOptions()
         @JvmField @ConfigOption(name = "Safari splits", desc = "Show when each biome was completed in Unique and Full Clear runs.") @Accordion val splitsHud=SplitsHudOptions()
         @JvmField @ConfigOption(name = "Missing critters", desc = "Show critters still needed for the current mode.") @Accordion val missingHud=HudOptions(ConfigManager.missingPanel,"missing")
+        @JvmField @ConfigOption(name = "Armadillo Locator", desc = "Show detected Armadillo spots in the Cavern.") @Accordion val armadilloHud=ArmadilloHudOptions()
         @JvmField @ConfigOption(name = "Profitable critters", desc = "Show the current biome's ten most profitable critters and captures remaining. Unique and Sparkling modes only.") @Accordion val profitableHud=HudOptions(ConfigManager.profitableChecklist,"profitable")
         @JvmField @ConfigOption(name = "Lake cleared alert", desc = "Catch one Tepid, Nozzlenose and Mantis Shrimp in Unique or Sparkling mode. In Full Clear, catch them all.") @Accordion val lakeClearedHud=HudOptions(ConfigManager.lakeClearAlert,"lake_cleared")
         @JvmField @ConfigOption(name = "Biome objectives", desc = "Track food, nests, mounds and other remaining biome tasks.") @Accordion val objectivesHud=ObjectivesHudOptions()
@@ -516,6 +517,10 @@ class SafariSettings {
         var objectives get()=objectivesHud.enabled;set(value) { objectivesHud.enabled=value }
         var captures get()=capturesHud.enabled;set(value) { capturesHud.enabled=value }
         var contestTimer get()=contestHud.enabled;set(value) { contestHud.enabled=value }
+    }
+    class ArmadilloHudOptions : HudOptions(ConfigManager.armadilloFullClear, "armadillos") {
+        @JvmField @ConfigOption(name = "Show in Unique", desc = "Show the locator in the Cavern during Unique runs.")
+        @ConfigEditorBoolean var unique = ConfigManager.armadilloUnique
     }
     open class HudOptions(initial: Boolean,id: String) {
         @JvmField @ConfigOption(name="Enabled",desc="") @ConfigEditorBoolean var enabled=initial
@@ -716,7 +721,7 @@ class SafariSettings {
             ConfigManager::experimentalCapsulePath to safari.experimentalCapsulePath,
             ConfigManager::gemzieGemAutoSelect to safari.gemzieGemAutoSelect,
             ConfigManager::showCapsuleGuideThroughTerrain to safari.showCapsuleGuideThroughTerrain,
-            ConfigManager::profitableChecklist to tracking.profitableHud.enabled, ConfigManager::lakeClearAlert to tracking.lakeClearedHud.enabled, ConfigManager::missingPanel to tracking.missing, ConfigManager::biomeObjectives to tracking.objectives,
+            ConfigManager::profitableChecklist to tracking.profitableHud.enabled, ConfigManager::armadilloFullClear to tracking.armadilloHud.enabled, ConfigManager::armadilloUnique to tracking.armadilloHud.unique, ConfigManager::lakeClearAlert to tracking.lakeClearedHud.enabled, ConfigManager::missingPanel to tracking.missing, ConfigManager::biomeObjectives to tracking.objectives,
             ConfigManager::removeIcyFrost to safari.visibility.icyFrost,
             ConfigManager::recatchWaypoint to safari.capture.recatch,
             ConfigManager::leftClickGazerBed to safari.capture.gazerBed,
@@ -738,7 +743,7 @@ class SafariSettings {
         val espChanged = listOf(espGeneral.apply(),esp.apply()).any {it}
         val modWideCrittersChanged = modWideCritters.apply(SafariEspConfig.modWideToggles)
         val profitableCrittersChanged = profitableCritters.apply(SafariEspConfig.profitableToggles)
-        val hudAppearanceChanged = listOf(safari.entryCooldown.appearance,tracking.profitableHud.appearance,tracking.lakeClearedHud.appearance,
+        val hudAppearanceChanged = listOf(safari.entryCooldown.appearance,tracking.profitableHud.appearance,tracking.armadilloHud.appearance,tracking.lakeClearedHud.appearance,
             skyblock.helpers.ubiksCubeTimer.appearance).map {it.apply()}.any {it}
         val customizationChanged = customization.apply() || hudAppearanceChanged
         val distance = ConfigManager.validCapsuleDistance(safari.capsuleHideDistance)

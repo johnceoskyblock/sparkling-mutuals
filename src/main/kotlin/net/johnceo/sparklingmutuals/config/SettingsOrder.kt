@@ -22,6 +22,7 @@ internal object SettingsOrder {
             "caught", "alwaysCelebrate", "caughtStyle", "customCatch", "previewCatch", "catchCount"),
         "Tracking" to listOf("where", "progressHud", "splitsHud", "missingHud", "objectivesHud", "capturesHud",
             "contestHud", "hotspotHud", "profitableHud", "lakeClearedHud"),
+        "ArmadilloHudOptions" to listOf("enabled", "unique", "appearance", "placement"),
         "HotspotHudOptions" to listOf("enabled", "showAllPlayers", "appearance", "placement"),
         "SkyBlockHelpers" to listOf("shardSaleGuidance", "huntingBoxValue", "skillOverflow", "skillOverflowChat", "skillOverflowNumbers", "ubiksCubeTimer", "phantomleafSolver"),
         "BannerSettings" to listOf("enabled", "safari", "encounters", "contest", "appearance", "placement", "preview"),
