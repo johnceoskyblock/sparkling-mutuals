@@ -81,12 +81,14 @@ object ContestTracker {
     private var completedWindow = -1L
     private var points = -1
     private var latestScore: Pair<String, Int>? = null
+    private var previousWindowScore: Int? = null
     private var tier = ""
     private var scope: String? = null
 
     private val warnedMinutes = linkedSetOf<Int>()
     private data class Progress(val window: Long, val seconds: Int, val complete: Boolean,
-        val completedWindow: Long, val points: Int, val tier: String, val warnings: Set<Int>, val ticketMode: Int, val latestScore: Pair<String, Int>?)
+        val completedWindow: Long, val points: Int, val tier: String, val warnings: Set<Int>, val ticketMode: Int, val latestScore: Pair<String, Int>?,
+        val previousWindowScore: Int?)
     private val retained = mutableMapOf<String, Progress>()
 
     /** Completion and sidebar evidence belong to one player/profile, including while tracking is disabled. */
@@ -95,16 +97,17 @@ object ContestTracker {
         val currentWindow = absoluteWindow(now)
         scope?.takeIf { windowKey == currentWindow }?.let {
             retained[it] = Progress(windowKey, secondsIntoWindow, complete, completedWindow, points, tier,
-                warnedMinutes.toSet(), selectedTicketMode, latestScore)
+                warnedMinutes.toSet(), selectedTicketMode, latestScore, previousWindowScore)
         }
         retained.entries.removeIf { it.value.window != currentWindow }
         scope = owner
         complete = false; completedWindow = -1L; windowKey = -1L
-        points = -1; tier = ""; latestScore = null; tickCounter = 0; warnedMinutes.clear()
+        points = -1; tier = ""; latestScore = null; previousWindowScore = null; tickCounter = 0; warnedMinutes.clear()
         owner?.let(retained::get)?.let { saved ->
             windowKey = saved.window; secondsIntoWindow = saved.seconds
             complete = saved.complete; completedWindow = saved.completedWindow
             points = saved.points; tier = saved.tier; latestScore = saved.latestScore; warnedMinutes.addAll(saved.warnings)
+            previousWindowScore = saved.previousWindowScore
             selectedTicketMode = saved.ticketMode
         }
     }
@@ -133,7 +136,7 @@ object ContestTracker {
             PartyManager.sendPartyChat(client, "New Contest Started!")
         }
         if (skyblock) {
-            readContestScore(client)
+            if (!betweenContests()) readContestScore(client)
             announceTicket(client)
             if (PartyManager.hasInfo) {
                 val teammates = others.toSet()
@@ -160,8 +163,7 @@ object ContestTracker {
     fun windowAt(time: LocalTime): Long =
         (Math.floorMod(time.toSecondOfDay() - FIRST_START_MINUTE * 60, 86400) / WINDOW_SECONDS).toLong()
 
-    private fun rollWindow() {
-        val time = java.time.LocalDateTime.now()
+    internal fun rollWindow(time: java.time.LocalDateTime = java.time.LocalDateTime.now()) {
         val now = time.toLocalTime()
         val shifted = Math.floorMod(
             now.toSecondOfDay() - FIRST_START_MINUTE * 60,
@@ -175,6 +177,7 @@ object ContestTracker {
 
         val first = windowKey == -1L
         clearPartyContest()
+        previousWindowScore = latestScore?.second.takeIf { key == windowKey + 1 }
         windowKey = key
         complete = false
         warnedMinutes.clear()
@@ -197,7 +200,7 @@ object ContestTracker {
         secondsToEnd() == 0
 
     private fun readContestScore(client: Minecraft) {
-        val sidebar = scoreFrom(SkyblockSidebar.lines(client))
+        val sidebar = freshScoreFrom(SkyblockSidebar.lines(client))
         val observation = sidebar ?: run {
             // Use the server's listed Tab entries in the same order as the overlay.
             val tab = client.connection?.listedOnlinePlayers.orEmpty()
@@ -206,21 +209,16 @@ object ContestTracker {
                     .thenBy { it.team?.name.orEmpty() }
                     .thenBy(String.CASE_INSENSITIVE_ORDER) { it.profile.name })
                 .map { it.tabListDisplayName?.string ?: it.profile.name }
-            scoreFrom(tab)
+            freshScoreFrom(tab)
         } ?: return
-        if (!observeScore(observation.first, observation.second)) return
+        observeScore(observation.first, observation.second)
 
-        if (
-            tier.isNotEmpty() &&
-            !complete &&
-            secondsIntoWindow >= STALE_GUARD_SECONDS &&
-            ContestTicketState.earned(tier, ContestConfig.firstClassTicket, points)
-        ) {
+        if (!complete && currentScoreQualifies(ContestConfig.firstClassTicket, secondsIntoWindow)) {
             complete = true
             completedWindow = windowKey
             val player = client.player ?: return
             SafariDowntime.ticketEarned(player.name.string)
-            println("Sparkling Mutuals: Contest complete — $tier with $points")
+            println("Sparkling Mutuals: Contest complete — ${observation.first} with ${observation.second}")
         }
     }
     private fun announceTicket(client: Minecraft) {
@@ -230,7 +228,8 @@ object ContestTracker {
         val key = "${player.uuid}.${ContestConfig.ticketMode}"
         val saved = ContestConfig.ticketAnnouncements
         if (saved[key] == windowKey) return
-        if (ticketNotices.claim(player.uuid.toString(), windowKey, tier, secondsIntoWindow, firstClass, points) {
+        val (currentTier, currentPoints) = latestScore ?: return
+        if (ticketNotices.claim(player.uuid.toString(), windowKey, currentTier, secondsIntoWindow, firstClass, currentPoints) {
                 PartyManager.sendPartyChat(client, ContestConfig.ticketMessage(firstClass))
             }) {
             saved.entries.removeIf { it.value < windowKey - 2 }
@@ -240,7 +239,12 @@ object ContestTracker {
             }
         }
     }
-    /** Contest points increase within a profile/window; reconnect placeholders must not replace them. */
+    internal fun currentScoreQualifies(firstClass: Boolean, elapsed: Int): Boolean =
+        elapsed >= STALE_GUARD_SECONDS && latestScore?.let { (bracket, score) ->
+            ContestTicketState.earned(bracket, firstClass, score)
+        } == true
+
+    /** Keep peak evidence separate from the latest visible score. */
     internal fun observeScore(observedTier: String, observedPoints: Int): Boolean {
         if (observedPoints < 0) return false
         latestScore = observedTier to observedPoints
@@ -306,7 +310,7 @@ object ContestTracker {
      */
     /** Warp cycles require only the Basic ticket, independently of the announcer's ticket mode. */
     fun hasUncommon(): Boolean = windowKey == absoluteWindow(java.time.LocalDateTime.now()) &&
-        secondsIntoWindow >= 10 && ContestTicketState.earned(tier, false, points)
+        currentScoreQualifies(false, secondsIntoWindow)
 
     fun isComplete(): Boolean = selectedTicketMode == ContestConfig.ticketMode &&
         completeFor(complete, completedWindow, absoluteWindow(java.time.LocalDateTime.now()))
@@ -321,7 +325,7 @@ object ContestTracker {
     fun hudTier(): String = latestScore?.first.orEmpty()
 
     fun currentPoints(): Int = points
-    fun hudPoints(): Int = latestScore?.second ?: -1
+    fun hudPoints(): Int = latestScore?.second ?: if (isActive()) 0 else -1
     internal fun rewardScoreObservation(expectedScope: String): Pair<Long,Int>? =
         if(scope.equals(expectedScope, ignoreCase = true) && windowKey==absoluteWindow(java.time.LocalDateTime.now()) && secondsIntoWindow>=STALE_GUARD_SECONDS && points>=50)
             windowKey to points else null
@@ -333,6 +337,9 @@ object ContestTracker {
 
     fun formatRemaining(seconds: Int): String =
         String.format("%d:%02d", seconds / 60, seconds % 60)
+
+    internal fun freshScoreFrom(lines: List<String>): Pair<String, Int>? =
+        scoreFrom(lines)?.takeUnless { latestScore == null && it.second == previousWindowScore && it.second > 0 }
 
     internal fun scoreFrom(lines: List<String>): Pair<String, Int>? =
         MiriaContestFilter.miriaLines(lines).firstNotNullOfOrNull { line ->
