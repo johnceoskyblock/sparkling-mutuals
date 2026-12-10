@@ -4,6 +4,21 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class MiriaContestFilterTest {
+    @Test fun `HUD accepts a correction without lowering ticket evidence`() {
+        ContestTracker.selectScope(null)
+        try {
+            org.junit.jupiter.api.Assertions.assertTrue(ContestTracker.observeScore("RARE", 4000))
+            org.junit.jupiter.api.Assertions.assertFalse(ContestTracker.observeScore("UNCOMMON", 384))
+            assertEquals(384, ContestTracker.hudPoints())
+            assertEquals(4000, ContestTracker.currentPoints())
+            org.junit.jupiter.api.Assertions.assertFalse(ContestTracker.isComplete())
+            assertEquals("UNCOMMON", ContestTracker.hudTier())
+            org.junit.jupiter.api.Assertions.assertFalse(ContestTracker.observeScore("UNCOMMON", 400))
+        } finally {
+            ContestTracker.selectScope("miria-test-reset")
+            ContestTracker.selectScope(null)
+        }
+    }
     @Test fun `score reads the Miria section from tab`() {
         assertEquals("UNCOMMON" to 297, ContestTracker.scoreFrom(listOf(
             "Skills:", "Hunting 50: MAX", "§eMiria’s Contest:", "  §aUNCOMMON with 297", "Rare requires +703"

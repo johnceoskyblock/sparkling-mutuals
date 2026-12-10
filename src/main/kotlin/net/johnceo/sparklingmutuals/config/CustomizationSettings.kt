@@ -242,7 +242,7 @@ class ScrappyAppearanceSettings(private val selection: () -> String) {
     @ConfigEditorSlider(minValue=.5f,maxValue=4f,minStep=.25f)
     var textScale = SafariEspConfig.scrappyTextScale
     fun apply(): Boolean {
-        if (SafariSettings.standardEdition) return unknown.apply()
+        if (SafariSettings.standardEdition) return listOf(wheat.apply(), fish.apply(), lilyPad.apply(), unknown.apply()).any { it }
         val changed = SafariEspConfig.scrappyTextScale != SafariEspConfig.validTextScale(textScale)
         SafariEspConfig.scrappyTextScale = textScale
         return listOf(wheat.apply(),fish.apply(),lilyPad.apply(),unknown.apply(),changed).any { it }

@@ -1,5 +1,7 @@
 package net.johnceo.sparklingmutuals.safari.esp
 
+import net.johnceo.sparklingmutuals.safari.ui.ArmadilloLocator
+
 //? if >=26.2 {
 import net.minecraft.world.entity.EntityTypes as EntityType
 //? } else {
@@ -61,6 +63,7 @@ data class SafariEspObservations(val critters: List<EspCritterObservation>, val 
 
 /** Nebulune SafariESP identification and box offsets, adapted to our Fabric renderer without Athen. */
 object SafariEsp {
+    internal fun armadilloPanel(count: Int, showFood: Boolean) = ArmadilloLocator.panel(count, showFood, scrappyFoods::food, captures::hidden)
     /** Invalidates per-tick contact validation when capture/model eligibility changes. */
     internal var contactRevision=0L
         private set
@@ -288,7 +291,7 @@ object SafariEsp {
         logger.info("Retired captured {} model {}.", species, id)
         targets = targets.filterNot { captures.hidden(it.entity.uuid) }
     }
-    fun clearCaptured() { cavernDiagnostics.clear(); captures.reset(); lastCapsuleInputTick = null; captureMarkers = emptyList(); captureTargets = emptyList(); modelLabels.reset(); motion.reset(); litterbugs.reset(); shyworms.reset(); scrappyFoods.reset();contactRevision++ }
+    fun clearCaptured() { ArmadilloLocator.reset();  cavernDiagnostics.clear(); captures.reset(); lastCapsuleInputTick = null; captureMarkers = emptyList(); captureTargets = emptyList(); modelLabels.reset(); motion.reset(); litterbugs.reset(); shyworms.reset(); scrappyFoods.reset();contactRevision++ }
     fun tick(client: Minecraft) {
         if (level !== client.level) { reset(); level = client.level }
         SafariFloorDrops.state.visit(SafariAssist.biome)
@@ -339,6 +342,8 @@ object SafariEsp {
         captureMarkers = scannedCaptureMarkers
         val lastCaptureTargets = captureTargets
         targets = scannedTargets
+        if (SafariAssist.biome == SafariBiome.CAVERN) targets.filter { it.species == "Scrappy" }
+            .forEach { ArmadilloLocator.observe(it.entity) }
         captureTargets = scannedTargets
         scrappyFoods.observe(armadillos, entityIds)
         val now = System.currentTimeMillis()

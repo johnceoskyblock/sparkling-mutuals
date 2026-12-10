@@ -1,4 +1,8 @@
 {
+  "5.2.2": [
+    {"audience":"shared", "title":"Party join lookups", "details":"Click Tickets or Unique Sparklings in the local chat notice when someone joins your party."},
+    {"audience":"shared", "title":"Armadillo Locator", "details":"See detected Scrappy spots and their food in the Cavern during Full Clear. Move the HUD in /sm gui or enable it for Unique in HUD settings."}
+  ],
   "5.2.0": [
     {"audience":"shared", "title":"Hotspot assignments in party chat", "details":"Under Party → Interactions, enable Announce all Hotspot assignments in party chat to send one message per player when you lead a Hotspot run."}
   ],

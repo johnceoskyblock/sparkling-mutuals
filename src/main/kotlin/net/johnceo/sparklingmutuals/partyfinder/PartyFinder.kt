@@ -23,9 +23,6 @@ object PartyFinder {
  var hostMode=FinderMode.UNIQUE;private set
  var hostHotspot=false;private set
  var hostRequirements=FinderRequirements();private set
- private val joinCards=FinderJoinCards()
- private var finderLeader:String?=null
- private var cardRevision=-1L
  private var registered=false
  private var identity=""
  private var connection:Any?=null
@@ -85,7 +82,6 @@ object PartyFinder {
    call("/publish",body){
     val changed=!hosting||hostMode!=mode||hostHotspot!=hotspot
     hosting=true;hostMode=mode;hostHotspot=hotspot;hostRequirements=requirements;
-    self()?.let{if(finderLeader!=it)startCards(it,client)}
     if(changed){SafariFullClear.select(mode.mode);HotspotToggle.set(hotspot,feedback={client.player?.sendSystemMessage(it)})}
     nextPublish=System.currentTimeMillis()+30000;status="Party listed · automatic invitations active";refreshLater();onPublished()}
   }
@@ -134,7 +130,6 @@ object PartyFinder {
   if(identity!=id||connection!==client.connection){reset();identity=id;connection=client.connection}
   val now=System.currentTimeMillis();transport.tick(active)
   flow.pending?.takeIf{it.expires<=now}?.let{flow.reset();seenInvite=null;status="Request expired"}
-  updateCards(client)
   if(!active)return
   val fresh=transport.socketFresh()
   if(pollFailures==0 && socketWasFresh!=fresh){
@@ -174,29 +169,6 @@ object PartyFinder {
    AutomatedCommands.sendFinder(client.connection!!,"p accept $host",{epoch==epochAt&&expected!=null&&flow.matchesRequest(expected)&&expected.expires>System.currentTimeMillis()&&PartyManager.hasInfo&&PartyManager.getMembers().isEmpty()}, dropped={if(expected!=null&&flow.matchesRequest(expected))flow.notSent()}){status="Joining $host"}
   }
  }
- private fun currentMembers(client:Minecraft)=client.player?.uuid?.toString()?.let{PartyManager.withLocal(it)}.orEmpty().map{it.replace("-","")}.toSet()
- private fun startCards(leader:String,client:Minecraft){finderLeader=leader;cardRevision=PartyManager.revision;joinCards.start(currentMembers(client))}
- private fun updateCards(client:Minecraft){
-  val leader=finderLeader ?: return
-  if(!PartyManager.hasInfo||cardRevision==PartyManager.revision)return
-  cardRevision=PartyManager.revision
-  val actual=PartyManager.getMembers().firstOrNull{PartyManager.isLeader(it)}
-  if(!FinderFlow.expectedLeader(leader,actual)){finderLeader=null;joinCards.reset();return}
-  val enabled=net.johnceo.sparklingmutuals.config.ConfigManager.finderJoinCards
-  val joined=joinCards.observe(currentMembers(client),enabled)-(self() ?: "")
-  if(joined.isEmpty())return
-  val expectedEpoch=epoch
-  net.johnceo.sparklingmutuals.commands.PartyNameSuggestions.namesByIdAsync().whenComplete{names,_ ->client.execute {
-   if(epoch!=expectedEpoch||finderLeader!=leader||!net.johnceo.sparklingmutuals.config.ConfigManager.finderJoinCards)return@execute
-   for(id in joined){
-    val name=names?.get(id) ?: continue
-    if(id !in currentMembers(client))continue
-    net.johnceo.sparklingmutuals.commands.SparklingLookup.partyFinderCard(name,id){
-     epoch==expectedEpoch&&finderLeader==leader&&net.johnceo.sparklingmutuals.config.ConfigManager.finderJoinCards&&id in currentMembers(client)
-    }
-   }
-  }}
- }
  private fun chat(text:String){
   val clean=SafariRules.strip(text).trim()
   FinderFlow.inviter(clean)?.let{if(flow.pending?.hostName.equals(it,true))seenInvite=it}
@@ -210,12 +182,11 @@ object PartyFinder {
     val actualLeader=PartyManager.getMembers().firstOrNull{PartyManager.isLeader(it)}
     if(!FinderFlow.expectedLeader(expected.host,actualLeader))return@refreshPartyInfo
     val choice=flow.joined(host,System.currentTimeMillis()) ?: return@refreshPartyInfo
-    startCards(expected.host,client)
     SafariFullClear.select(choice.mode);HotspotToggle.set(choice.hotspot, feedback={client.player?.sendSystemMessage(it)})
     tell("Joined $host · ${choice.label}${if(choice.hotspot) " · Hotspot" else ""}")
     status="Joined ${choice.label}";seenInvite=null
    }
   }
  }
- fun reset(){joinCards.reset();finderLeader=null;cardRevision=-1;epoch++;transport.reset();flow.reset();identity="";connection=null;stateVersion=0;requirementsSupported=false;rosterRevision=-1;hosting=false;busy=false;parties=emptyList();requests=emptyList();invited.clear();sending.clear();seenInvite=null;nextPoll=0;lastPoll=0;pollFailures=0;socketWasFresh=false;nextPublish=0}
+ fun reset(){epoch++;transport.reset();flow.reset();identity="";connection=null;stateVersion=0;requirementsSupported=false;rosterRevision=-1;hosting=false;busy=false;parties=emptyList();requests=emptyList();invited.clear();sending.clear();seenInvite=null;nextPoll=0;lastPoll=0;pollFailures=0;socketWasFresh=false;nextPublish=0}
 }

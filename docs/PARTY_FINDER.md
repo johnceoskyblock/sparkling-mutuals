@@ -19,11 +19,10 @@ Listing a party enables automatic invitations for applicants while that listing 
 
 After Hypixel confirms the join and a fresh Mod API roster verifies the expected leader, the client selects the listed Safari mode and Hotspot setting. Both Sparkle Warp types select Sparkle Checks mode; their labels identify the intended Doomspiral/Wumpa run. The finder does not enable host warping, Safari entry or other automation, and it does not overwrite run hotspot assignments.
 
-## Joining player cards
+## Party join lookup buttons
 
-**Party → Interactions → Show joining player's Safari card** defaults **on**, independently of listing options. In a finder party, a newly confirmed teammate triggers the same local card as `/sparkling <player>`, including its existing biome hovers. Existing members are a baseline, duplicate roster refreshes do not repeat cards, and disabling the option does not queue cards for later. Leaving and rejoining can show a new card for that new join.
+**Party → Interactions → Show party join lookup buttons** defaults **on**. When another player joins your Hypixel party, including through Finder, a local chat line offers **Tickets** and **Unique Sparklings**. Click **Tickets** for their Safari ticket balances or **Unique Sparklings** for their Safari card and its caught/missing breakdown. Lookups run on click and results appear in your local chat.
 
-The card uses the confirmed member UUID and existing profile lookup/formatter; it never sends the card to party chat. Results are suppressed if the member leaves, the account/party changes, or the option is turned off while a lookup is pending. Profile/API availability has the same limitations as manual `/sparkling`.
 ## Backend and identity
 
 Uses an independent `FINDER` Durable Object namespace in our primary Cloudflare Worker (`sm-safari-sync-primary`) under `/v1/party-finder/`. It does not activate the backup Safari coordinator while primary sync is healthy. Authentication verifies a one-use challenge using Minecraft's official session service; Minecraft access tokens go only to that service, never to our Worker. Finder credentials remain in client memory and have an independent token audience. Existing UUID-only sync credentials cannot manage public listings.

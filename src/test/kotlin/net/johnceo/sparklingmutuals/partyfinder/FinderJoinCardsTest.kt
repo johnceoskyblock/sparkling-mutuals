@@ -1,6 +1,7 @@
 package net.johnceo.sparklingmutuals.partyfinder
 
 import net.johnceo.sparklingmutuals.config.ConfigManager
+import net.johnceo.sparklingmutuals.party.PartyRosterSignals
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -15,17 +16,9 @@ class FinderJoinCardsTest {
   ConfigManager.finderJoinCards=false;ConfigManager.save();ConfigManager.init(dir)
   assertFalse(ConfigManager.finderJoinCards)
  }
- @Test fun `existing members and duplicate roster updates do not repeat cards`() {
-  val cards=FinderJoinCards();cards.start(setOf("host","existing"))
-  assertEquals(setOf("new"),cards.observe(setOf("host","existing","new"),true))
-  assertTrue(cards.observe(setOf("host","existing","new"),true).isEmpty())
-  cards.observe(setOf("host","existing"),true)
-  assertEquals(setOf("new"),cards.observe(setOf("host","existing","new"),true))
- }
- @Test fun `turning cards off does not queue old players for later and new parties get a clean baseline`() {
-  val cards=FinderJoinCards();cards.start(setOf("host"))
-  assertTrue(cards.observe(setOf("host","new"),false).isEmpty())
-  assertTrue(cards.observe(setOf("host","new"),true).isEmpty())
-  cards.reset();assertTrue(cards.observe(setOf("other","new"),true).isEmpty())
+ @Test fun `lookup buttons use the IGN from a party join system message`() {
+  assertEquals("Example_1", PartyRosterSignals.joinedPlayer("§a[MVP+] Example_1 joined the party."))
+  assertNull(PartyRosterSignals.joinedPlayer("Party > Alex: Example_1 joined the party."))
+  assertNull(PartyRosterSignals.joinedPlayer("Example_1 has left the party."))
  }
 }

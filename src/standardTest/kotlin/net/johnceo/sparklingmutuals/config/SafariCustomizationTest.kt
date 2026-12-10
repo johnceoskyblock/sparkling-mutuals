@@ -151,13 +151,13 @@ class SafariCustomizationTest {
         SafariRoster.all.filter { it.name != "Rockmite" }.forEach { assertEquals(1, names.count { name -> name == it.name }) }
         assertTrue(names.containsAll(listOf("Rockmite", "Rockmite mounds")))
     }
-    @Test fun `Standard Scrappy has one color setting and keeps Full's colors intact`() {
+    @Test fun `Standard Scrappy exposes food colors and keeps its own unidentified color`() {
         ConfigManager.init(dir)
         val settings = SafariSettings()
         val rows = SettingsCatalog(settings).search("Scrappy").filter { it.path.contains("Individual critter colors") }
-        assertEquals(listOf("Scrappy"), rows.map { it.name })
-        assertTrue(rows.single().children.isEmpty())
-        val choice = rows.single().owner as ColorChoice
+        assertEquals(setOf("Wheat", "Fish", "Lily Pad", "Unidentified"), rows.map { it.name }.toSet())
+        assertTrue(rows.all { it.children.isEmpty() })
+        val choice = rows.single { it.name == "Unidentified" }.owner as ColorChoice
         val fullColor = SafariEspConfig.mobs.getValue("Scrappy").color
         choice.color = "0:255:10:20:30"
         assertTrue(choice.apply())

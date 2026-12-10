@@ -32,6 +32,11 @@ object SparklingLookup {
 
     fun register() {
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
+            dispatcher.register(ClientCommands.literal("sm").then(ClientCommands.literal("sparklingplayer")
+                .then(ClientCommands.argument("player", StringArgumentType.word()).executes {
+                    card(StringArgumentType.getString(it, "player"))
+                    1
+                })))
             dispatcher.register(ClientCommands.literal("sparkling")
                 .executes { Minecraft.getInstance().player?.name?.string?.let { card(it) }; 1 }
                 .then(ClientCommands.argument("players", StringArgumentType.greedyString())
@@ -50,17 +55,15 @@ object SparklingLookup {
     private fun tell(text: String) { Minecraft.getInstance().player?.sendSystemMessage(LocalChat.component(text)) }
     private fun failure(error: Throwable) = (error as? ApiFailure)?.message ?: "Lookup failed. Try again."
 
-    internal fun partyFinderCard(name: String, uuid: String, stillAllowed: () -> Boolean) = card(name, stillAllowed, announce = false, uuid = uuid)
-
-    private fun card(name: String, stillAllowed: () -> Boolean = { true }, announce: Boolean = true, uuid: String? = null) {
+    private fun card(name: String) {
         val client = Minecraft.getInstance()
         val connection = client.connection
         val account = client.player?.uuid
-        if (announce) tell("[SM] Looking up $name...")
+        tell("[SM] Looking up $name...")
         executor.submit {
-            val result = runCatching { HypixelApi.getSafariProfile(uuid ?: HypixelApi.getPlayerUuid(name)) }
+            val result = runCatching { HypixelApi.getSafariProfile(HypixelApi.getPlayerUuid(name)) }
             client.execute {
-                if (client.connection !== connection || client.player?.uuid != account || !stillAllowed()) return@execute
+                if (client.connection !== connection || client.player?.uuid != account) return@execute
                 result.onFailure { tell("[SM] ${failure(it)}") }.onSuccess { show(name, it) }
             }
         }
