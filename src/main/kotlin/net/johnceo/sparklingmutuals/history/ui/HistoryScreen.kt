@@ -110,16 +110,29 @@ class HistoryScreen(private val parent: Screen?, private var tab: Tab = Tab.RUNS
     }
     override fun isPauseScreen() = false
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mouseX = g.mouseX(); val mouseY = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //? }
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mouseX, mouseY, delta)
+        //? }
         hits.clear()
         scrollHandle = null
         if (draggingScroll != tab) draggingScroll = null
         pw = minOf(640, width - 20); ph = minOf(340, height - 50)
         px = (width - pw) / 2; py = (height - ph) / 2 + 12
+        //? if >=26.4 {
+        /*runSearch.setVisible(tab == Tab.RUNS); critterSearch.setVisible(tab == Tab.SPARKLINGS)
+        *///? } else {
         runSearch.visible = tab == Tab.RUNS; critterSearch.visible = tab == Tab.SPARKLINGS
-        if (!runSearch.visible) runSearch.isFocused = false
-        if (!critterSearch.visible) critterSearch.isFocused = false
+        //? }
+        if (tab != Tab.RUNS) runSearch.isFocused = false
+        if (tab != Tab.SPARKLINGS) critterSearch.isFocused = false
         tabs(g, mouseX, mouseY)
         g.fill(px, py, px + pw, py + ph, BACKGROUND)
         g.outline(px, py, pw, ph, BORDER)
@@ -134,10 +147,18 @@ class HistoryScreen(private val parent: Screen?, private var tab: Tab = Tab.RUNS
         button(g, mouseX, mouseY, px + pw - 66, py + ph - 20, 58, "Close", ::onClose)
         if (tab == Tab.RUNS) {
             runSearch.x = px + 8; runSearch.y = py + 32; runSearch.width = minOf(220, pw - 16)
+            //? if >=26.4 {
+            /*runSearch.extractRenderState(g)
+            *///? } else {
             runSearch.extractRenderState(g, mouseX, mouseY, delta)
+            //? }
         } else if (tab == Tab.SPARKLINGS) {
             critterSearch.x = px + 8; critterSearch.y = py + 22; critterSearch.width = maxOf(60, (pw * .60f).toInt() - 16)
+            //? if >=26.4 {
+            /*critterSearch.extractRenderState(g)
+            *///? } else {
             critterSearch.extractRenderState(g, mouseX, mouseY, delta)
+            //? }
         }
     }
 

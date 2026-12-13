@@ -33,7 +33,7 @@ async function fixture(t, version = '5.1.0') {
   const directory = await mkdtemp(join(tmpdir(), 'sm-modrinth-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const files = [];
-  for (const minecraft of ['26.2', '26.3']) {
+  for (const minecraft of ['26.2', '26.3', '26.4']) {
     for (const edition of ['standard', 'full', 'full-no-auto-update']) {
       const suffix = edition === 'standard' ? '' : `-${edition}`;
       const name = `sparkling-mutuals-${version}${suffix}+mc${minecraft}.jar`;
@@ -46,7 +46,7 @@ async function fixture(t, version = '5.1.0') {
   return { directory, tag: `v${version}` };
 }
 
-test('uploads two Standard versions, with separate targets and retry-safe matching', async t => {
+test('uploads three Standard versions, with separate targets and retry-safe matching', async t => {
   const { directory, tag } = await fixture(t);
   const versions = [];
   const project = { id: 'abcdefgh', slug: 'sparklingmutuals' };
@@ -80,17 +80,18 @@ test('uploads two Standard versions, with separate targets and retry-safe matchi
   assert.deepEqual(versions.map(({ name, version_number }) => [name, version_number]), [
     ['5.1.0 for 26.2', '5.1.0+mc26.2'],
     ['5.1.0 for 26.3', '5.1.0+mc26.3'],
+    ['5.1.0 for 26.4', '5.1.0+mc26.4'],
   ]);
   versions.pop();
   await publish();
-  assert.equal(versions.length, 2);
+  assert.equal(versions.length, 3);
   const savedNotes = versions[0].changelog;
   versions[0].changelog = '';
   await assert.rejects(publish, /conflicts/);
   versions[0].changelog = savedNotes;
   versions[0].files[0].hashes.sha512 = 'wrong';
   await assert.rejects(publish, /conflicts/);
-  assert.equal(versions.length, 2);
+  assert.equal(versions.length, 3);
 });
 
 test('missing Standard notes stop publication before any Modrinth request', async t => {
@@ -104,7 +105,7 @@ test('rejects a retired Minecraft target in the release manifest', async t => {
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   manifest.files.push({ ...manifest.files[0], minecraft: '26.1.2' });
   await writeFile(manifestPath, JSON.stringify(manifest));
-  await assert.rejects(standardFiles(directory, tag), /must target Minecraft 26\.2 and 26\.3/);
+  await assert.rejects(standardFiles(directory, tag), /must target Minecraft 26\.2, 26\.3 and 26\.4/);
 });
 
 test('validates the release, secret and ZIP artifact hash before any request', async t => {

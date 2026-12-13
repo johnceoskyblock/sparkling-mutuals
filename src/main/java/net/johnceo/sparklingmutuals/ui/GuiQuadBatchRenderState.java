@@ -1,7 +1,9 @@
 // Adapted from SafariUtils (c) 2026 Serkosea and MrCloudy2, MIT. See licenses/SafariUtils-MIT.txt.
 package net.johnceo.sparklingmutuals.ui;
 
-//? if >=26.3 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///? } else if >=26.3 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 *///? } else {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -11,7 +13,9 @@ import net.johnceo.sparklingmutuals.mixin.GuiGraphicsExtractorAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
+//? if <26.4 {
 import net.minecraft.client.renderer.RenderPipelines;
+//? }
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
@@ -82,9 +86,15 @@ final class GuiQuadBatchRenderState implements GuiElementRenderState {
 	}
 
 	@Override
+	//? if >=26.4 {
+	/*public GuiPipeline pipeline() {
+		return GuiPipeline.DEFAULT;
+	}
+	*///? } else {
 	public RenderPipeline pipeline() {
 		return RenderPipelines.GUI;
 	}
+	//? }
 
 	@Override
 	public TextureSetup textureSetup() {

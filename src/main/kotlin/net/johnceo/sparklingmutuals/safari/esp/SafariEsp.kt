@@ -11,7 +11,11 @@ import net.minecraft.world.entity.EntityTypes as EntityType
 import net.johnceo.sparklingmutuals.compat.*
 import com.mojang.authlib.GameProfile
 import java.util.UUID
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.fabricmc.fabric.api.event.player.UseBlockCallback
 import net.fabricmc.fabric.api.event.player.UseItemCallback

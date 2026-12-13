@@ -24,11 +24,32 @@ object HideyhoHiding {
     const val SPOT_RADIUS = 3.5
 
     /** Every spot Hideyho has been seen hiding at in the Safari. */
-    val SPOTS = listOf(
-        Spot(13, 71, -88), Spot(-4, 68, -64), Spot(19, 70, -24), Spot(-28, 72, -80), Spot(-4, 71, -79),
-        Spot(37, 70, -14), Spot(-20, 71, -80), Spot(-6, 87, -63), Spot(13, 79, -50), Spot(27, 71, -53),
-        Spot(12, 71, -61), Spot(0, 79, -78), Spot(-13, 79, -84), Spot(-13, 79, -57), Spot(0, 71, -56),
-        Spot(-7, 79, -83), Spot(-17, 71, -59), Spot(18, 79, -63), Spot(-21, 79, -78), Spot(-8, 87, -70))
+    private val locations = mapOf(
+        Spot(13, 71, -88) to "Outside, Back",
+        Spot(-4, 68, -64) to "Inside, Middle",
+        Spot(19, 70, -24) to "Outside, Graveyard",
+        Spot(-28, 72, -80) to "Outside, Left",
+        Spot(-4, 71, -79) to "Inside, Bottom Back",
+        Spot(37, 70, -14) to "Outside, Graveyard",
+        Spot(-20, 71, -80) to "Inside, Bottom Left",
+        Spot(-6, 87, -63) to "Inside, Attic",
+        Spot(13, 79, -50) to "Inside, Top Right",
+        Spot(27, 71, -53) to "Outside, Right",
+        Spot(12, 71, -61) to "Inside, Bottom Right",
+        Spot(0, 79, -78) to "Inside, Top Back",
+        Spot(-13, 79, -84) to "Inside, Top Back",
+        Spot(-13, 79, -57) to "Inside, Top Left",
+        Spot(0, 71, -56) to "Inside, Middle",
+        Spot(-7, 79, -83) to "Inside, Top Back",
+        Spot(-17, 71, -59) to "Inside, Bottom Left",
+        Spot(18, 79, -63) to "Inside, Top Right",
+        Spot(-21, 79, -78) to "Inside, Top Back",
+        Spot(-8, 87, -70) to "Inside, Attic",
+    )
+    val SPOTS = locations.keys.toList()
+
+    fun location(spot: Spot): String = locations[spot] ?: if (inside(spot)) "Inside" else "Outside"
+
 
     /**
      * The mansion's footprint, corners (x, z) in walking order. The building isn't a box and its floors sit at
@@ -144,7 +165,7 @@ object HideyhoSpotter {
         ticks = 0
         val spot = position(knownOnly = watch.armed)
         watch.settled(spot, System.currentTimeMillis())?.let { spot ->
-            val location = if (HideyhoHiding.inside(spot)) "Inside" else "Outside"
+            val location = HideyhoHiding.location(spot)
             logger.info("Hideyho location: {} ({})", spot, location)
             SafariBanners.fire(kind, SafariBiome.HAUNTED, location = location)
         }

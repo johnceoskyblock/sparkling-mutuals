@@ -51,7 +51,12 @@ internal class SparklingDexScreen(
         addRenderableWidget(button.build().apply { setTooltip(Tooltip.create(Component.literal(description))) })
     }
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mx = g.mouseX(); val my = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {
+    //? }
         g.fill(0, 0, width, height, 0x960A070B.toInt())
         g.fill(left, top, left + panelWidth, top + panelHeight, 0xF0141210.toInt())
         g.outline(left, top, panelWidth, panelHeight, 0xFF93634C.toInt())
@@ -73,7 +78,11 @@ internal class SparklingDexScreen(
         }
         drawBiomes(g, mx, my, counts, completed)
         g.fill(left + 12, footerTop - 6, right, footerTop - 5, LINE)
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mx, my, delta)
+        //? }
     }
 
     private fun drawBiomes(g: GuiGraphicsExtractor, mx: Int, my: Int, counts: Map<String, Int>, completed: Set<String>) {

@@ -1,5 +1,13 @@
 # Safari API lookups and recovery
 
+`/safariweight` shows your selected SkyBlock profile's Safari Weight. Use `/safariweight <IGN>` to look up another player's selected profile. The command uses the same score as the `/sparkling` profile card and displays **Unavailable** when the required stats are missing.
+
+The offline Safari Weight ranking builder takes a Sparkling Leaderboard handoff export and a directory of existing Hypixel profiles responses named by undashed lowercase player UUID. It uses tracked players, skips unavailable profiles, and writes the top 1,000 names and scores with coverage counts. Keep the export and raw profile responses private.
+
+```powershell
+.\gradlew.bat :26.3:buildSafariWeightLeaderboard -PweightRoster=<handoff.json> -PweightProfiles=<snapshot-directory> -PweightOutput=<new-ranking.json>
+```
+
 ## Discovery data
 
 Sparkling-mode progress and discovery-dependent helpers use the selected party's shared Sparkling discoveries. Each member must have a successful lookup before that party state is ready. A complete party containing a new player is valid data: an absent/null `safari` object or absent/null `discovered_sparkling_critters` list on an otherwise valid selected profile member means **zero Sparkling discoveries**, so every species still needs checking for that player. `/sparkling` uses the same parsing and shows zero captured Sparklings when there are no discoveries and no supplied total.

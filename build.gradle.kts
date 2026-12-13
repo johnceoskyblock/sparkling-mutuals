@@ -3,7 +3,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 import buildlogic.Edition
 
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.17.21"
+    id("net.fabricmc.fabric-loom") version "1.19.7"
     kotlin("jvm") version "2.4.20"
 }
 
@@ -144,8 +144,19 @@ if (targetMinecraft == "26.2") tasks.register<JavaExec>("replayShardMarket") {
         else if (providers.gradleProperty("marketExportSamples").isPresent) args("export-samples")
     }
 }
+if (targetMinecraft == "26.3") tasks.register<JavaExec>("buildSafariWeightLeaderboard") {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "net.johnceo.sparklingmutuals.api.SafariWeightLeaderboard"
+    doFirst {
+        setArgs(listOf("weightRoster", "weightProfiles", "weightOutput").map {
+            rootProject.file(providers.gradleProperty(it).get()).absolutePath
+        })
+    }
+}
 tasks.processResources {
-    val properties = mapOf("version" to modVersion, "minecraft" to targetMinecraft, "developer" to developerBuild.get(), "edition" to edition.id)
+    val properties = mapOf("version" to modVersion, "minecraft" to targetMinecraft,
+        "loader" to project.property("loader_version"), "developer" to developerBuild.get(), "edition" to edition.id)
     inputs.properties(properties)
     filesMatching("fabric.mod.json") { expand(properties) }
 }

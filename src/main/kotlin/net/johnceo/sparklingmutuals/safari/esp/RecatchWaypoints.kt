@@ -1,7 +1,11 @@
 // Adapted from SafariUtils (c) 2026 Serkosea and MrCloudy2, MIT. See licenses/SafariUtils-MIT.txt.
 package net.johnceo.sparklingmutuals.safari.esp
 
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.johnceo.sparklingmutuals.compat.WorldDepthMode
 import net.johnceo.sparklingmutuals.compat.WorldRenderCompat
 import net.johnceo.sparklingmutuals.config.ConfigManager

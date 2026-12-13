@@ -137,7 +137,9 @@ function Get-ShipReleaseLayout([string]$Properties) {
     throw 'Expected release_artifact_layout=editions once in gradle.properties, or omit it for the legacy release layout.'
 }
 function Get-ShipJarNames([string]$Version,[string]$Layout) {
-    foreach ($minecraft in @('26.2','26.3')) {
+    $targets = @('26.2','26.3')
+    if ($Layout -eq 'editions') { $targets += '26.4' }
+    foreach ($minecraft in $targets) {
         if ($Layout -eq 'editions') { "sparkling-mutuals-$Version+mc$minecraft.jar" }
         $suffix = if ($Layout -eq 'editions') { '-full' } else { '' }
         "sparkling-mutuals-$Version$suffix+mc$minecraft.jar"
@@ -150,7 +152,7 @@ function Assert-ShipAssets($Assets,[string]$Version,[string]$Layout) {
     $names = @($Assets | ForEach-Object { $_.name })
     if ($names.Count -ne $expected.Count -or @(Compare-Object $expected $names -CaseSensitive).Count) {
         if ($Layout -eq 'legacy') { throw 'Release must contain exactly the two expected Minecraft JARs.' }
-        throw 'Release must contain exactly the six expected GitHub JARs and build-manifest.json.'
+        throw 'Release must contain exactly the nine expected GitHub JARs and build-manifest.json.'
     }
     $downloadBase = "https://github.com/johnceoskyblock/sparkling-mutuals/releases/download/v$Version"
     foreach ($asset in $Assets) {
@@ -165,7 +167,7 @@ function Assert-ShipManifest([string]$ManifestPath,$Assets,[string]$Version) {
     $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json -AsHashtable
     $jars = @($Assets | Where-Object name -cne 'build-manifest.json')
     if ($manifest.version -cne $Version -or $manifest.files -isnot [array] -or $manifest.files.Count -ne $jars.Count) {
-        throw 'The public manifest must describe the six GitHub JARs for the tagged version.'
+        throw 'The public manifest must describe the nine GitHub JARs for the tagged version.'
     }
     foreach ($asset in $jars) {
         $rows = @($manifest.files | Where-Object { $_.name -ceq $asset.name })

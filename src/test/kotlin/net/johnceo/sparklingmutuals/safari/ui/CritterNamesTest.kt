@@ -33,7 +33,16 @@ class CritterNamesTest {
         assertEquals("The Toucans escaped.",CritterNames.display("The Macaws escaped."))
         val original=Component.literal("§6CAPTURE! You caught a §fWumpa!")
         val shown=CritterNames.formatted(original)
+        //? if >=26.4 {
+        /*val text = buildString {
+            shown.visitUnbounded(net.minecraft.network.chat.FormattedText.ContentConsumer<Unit> { part ->
+                append(part); java.util.Optional.empty()
+            })
+        }
+        assertEquals("§6CAPTURE! You caught a §fSnow Beast!",text)
+        *///? } else {
         assertEquals("§6CAPTURE! You caught a §fSnow Beast!",shown.string)
+        //? }
         assertEquals("§6CAPTURE! You caught a §fWumpa!",original.string)
         val itemName=Component.literal("§aWumpa Shard")
         val lore=Component.literal("RARE HUNTING SHARD (ID I1)")

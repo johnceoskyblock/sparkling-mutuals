@@ -24,7 +24,7 @@ enum class AchievementTier(val code: String, val argb: Int) {
 }
 
 /** What an achievement is measured against; anything but EVENT gets a progress bar. */
-enum class Measure { EVENT, RUNS, HOURS, CAUGHT, COINS, OWN_SPARKLINGS, UNIQUES, DRY_SPARKLING, DRY_UNIQUE, RUNS_SINCE_MACAW, CONTESTS, DUPLICATES, DEX_SETS, DYES, DAILY_RUNS }
+enum class Measure { EVENT, RUNS, HOURS, CAUGHT, COINS, OWN_SPARKLINGS, UNIQUES, DRY_SPARKLING, DRY_UNIQUE, RUNS_SINCE_MACAW, CONTESTS, DUPLICATES, DEX_SETS, DYES, DAILY_RUNS, SAFARI_WEIGHT }
 
 data class Achievement(val id: String, val name: String, val description: String, val tier: AchievementTier,
     val measure: Measure = Measure.EVENT, val goal: Long = 1, val secret: Boolean = false) {
@@ -119,6 +119,12 @@ object Achievements {
         Achievement("dex_8", "Octodex", "8 of every sparkling critter type caught.", AchievementTier.DIVINE, Measure.DEX_SETS, 8L),
         Achievement("dex_9", "Nuevadex", "9 of every sparkling critter type caught.", AchievementTier.DIVINE, Measure.DEX_SETS, 9L),
         Achievement("dex_10", "Decadex", "10 of every sparkling critter type caught.", AchievementTier.DIVINE, Measure.DEX_SETS, 10L),
+        Achievement("safari_weight_500", "Safari Rookie", "Reach 500 Safari Weight.", AchievementTier.RARE, Measure.SAFARI_WEIGHT, 500L),
+        Achievement("safari_weight_2500", "Safari Regular", "Reach 2,500 Safari Weight.", AchievementTier.RARE, Measure.SAFARI_WEIGHT, 2500L),
+        Achievement("safari_weight_10000", "Safari Veteran", "Reach 10,000 Safari Weight.", AchievementTier.EPIC, Measure.SAFARI_WEIGHT, 10000L),
+        Achievement("safari_weight_25000", "Safari Expert", "Reach 25,000 Safari Weight.", AchievementTier.LEGENDARY, Measure.SAFARI_WEIGHT, 25000L),
+        Achievement("safari_weight_50000", "Safari Master", "Reach 50,000 Safari Weight.", AchievementTier.MYTHIC, Measure.SAFARI_WEIGHT, 50000L),
+        Achievement("safari_weight_100000", "Safari Legend", "Reach 100,000 Safari Weight.", AchievementTier.DIVINE, Measure.SAFARI_WEIGHT, 100000L),
         Achievement("double_trouble", "Double Trouble", "Catch 2 of the same sparkling critter type in 1 run.", AchievementTier.SPECIAL, Measure.EVENT, 2L, secret = true),
     )
     fun all(): List<Achievement> = definitions
@@ -354,6 +360,7 @@ object Achievements {
         Measure.DEX_SETS -> AchievementRules.fullDexCount(sparklingCounts()).toLong()
         Measure.DYES -> emeraldDyes.toLong()
         Measure.DAILY_RUNS -> AchievementRules.mostDailyRuns(RunHistory.runs).toLong()
+        Measure.SAFARI_WEIGHT -> OwnStats.safariWeight.toLong()
         Measure.CONTESTS -> data.contestsCompleted.toLong()
     }
 

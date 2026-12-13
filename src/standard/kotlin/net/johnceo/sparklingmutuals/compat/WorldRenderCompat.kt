@@ -2,24 +2,35 @@ package net.johnceo.sparklingmutuals.compat
 
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.pipeline.DepthStencilState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import com.mojang.renderpearl.api.pipeline.CompareOp
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
 import com.mojang.renderpearl.api.pipeline.BlendFunction
 *///? } else {
 import com.mojang.blaze3d.pipeline.DepthStencilState
-import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.platform.CompareOp
+//? }
+//? if >=26.3 <26.4 {
+/*import com.mojang.renderpearl.api.pipeline.RenderPipeline
+*///? } else {
+import com.mojang.blaze3d.pipeline.RenderPipeline
 //? }
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.johnceo.sparklingmutuals.SparklingMutuals
 import net.johnceo.sparklingmutuals.safari.esp.EspBoxLines
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.Font
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines
+*///? } else {
 import net.minecraft.client.renderer.RenderPipelines
+//? }
 import net.minecraft.client.renderer.rendertype.*
 import net.minecraft.network.chat.Component
 import net.minecraft.util.LightCoordsUtil
@@ -58,18 +69,34 @@ object WorldRenderCompat {
         createType(name, filled, cull, WorldDepthMode.OCCLUDED, afterShaders)
 
     private fun createType(name: String, filled: Boolean, cull: Boolean?, depth: WorldDepthMode, afterShaders: Boolean): RenderType {
+        //? if >=26.4 {
+        /*val vanilla = if (filled) RenderPipelines.debugPrimitive(RenderPipelines.DebugPrimitiveParameters(
+            net.minecraft.client.renderer.pipeline.variant.DebugPrimitiveRenderPipelineVariant.QUADS, null))
+        else RenderPipelines.lines(RenderPipelines.LinesParameters(
+            net.minecraft.client.renderer.pipeline.variant.LineRenderPipelineVariant.TRANSLUCENT_NO_DEPTH_WRITE, null))
+        val pipeline = object : RenderPipeline(SparklingMutuals.id("pipeline/$name"), vanilla.shaders,
+            vanilla.shaderDefines, vanilla.bindGroupLayouts, vanilla.colorTargetStates.toTypedArray(),
+            DepthStencilState(if (depth == WorldDepthMode.OCCLUDED) DepthStencilState.DEFAULT.depthTest() else CompareOp.ALWAYS_PASS, false),
+            vanilla.polygonMode, cull ?: vanilla.isCull, vanilla.vertexFormatBindings.toTypedArray(),
+            vanilla.primitiveTopology, vanilla.pushConstantSize()) {}
+        *///? } else {
         val builder = RenderPipeline.builder(
             if (filled) RenderPipelines.DEBUG_FILLED_SNIPPET else RenderPipelines.LINES_SNIPPET)
             .withLocation(SparklingMutuals.id("pipeline/$name"))
             .withDepthStencilState(DepthStencilState(
                 if (depth == WorldDepthMode.THROUGH_TERRAIN) CompareOp.ALWAYS_PASS else DepthStencilState.DEFAULT.depthTest(), false))
         // 26.3's line snippet leaves color targets to its caller; filled geometry already supplies one.
-        //? if >=26.3 {
+        //? if >=26.3 <26.4 {
         /*if (!filled) builder.withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
         *///? }
         cull?.let { builder.withCull(it) }
         val pipeline = RenderPipelines.register(builder.build())
+        //? }
+        //? if >=26.4 {
+        /*val setup = RenderSetup.nonOitBuilder(pipeline).setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+        *///? } else {
         val setup = RenderSetup.builder(pipeline).setLayeringTransform(LayeringTransform.VIEW_OFFSET_Z_LAYERING)
+        //? }
         // 26.3 routes feature geometry through the frame's render passes; output targets no longer exist.
         //? if <26.3 {
         setup.setOutputTarget(if (afterShaders) OutputTarget.MAIN_TARGET else OutputTarget.ITEM_ENTITY_TARGET)

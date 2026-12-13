@@ -36,7 +36,12 @@ internal class HideyhoKeySetupScreen(private val parent: Screen?, private val bi
         }.bounds(center + 4, panelTop + 102, buttonWidth, 20).build())
     }
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mouseX = g.mouseX(); val mouseY = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //? }
         g.fill(0, 0, width, height, SettingsPalette.background)
         val x = (width - panelWidth) / 2
         g.fill(x, panelTop, x + panelWidth, panelTop + 136, SettingsPalette.surface)
@@ -53,7 +58,11 @@ internal class HideyhoKeySetupScreen(private val parent: Screen?, private val bi
         }
         g.centeredText(font, status, width / 2, panelTop + 77,
             if (conflict != null) SettingsPalette.red else SettingsPalette.accent)
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mouseX, mouseY, delta)
+        //? }
     }
 
     override fun keyPressed(event: KeyEvent): Boolean {

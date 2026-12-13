@@ -72,7 +72,12 @@ class WarpListScreen(private val parent: Screen?, private val autoPartyChanged: 
         card(g,x,y,w,20,hover=over);text(g,font.plainSubstrByWidth(label,(w-10).coerceAtLeast(1)),x+5,y+6)
         hits.add(Hit(x,y,w,20,action=action))
     }
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mx = g.mouseX(); val my = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor,mx: Int,my: Int,delta: Float) {
+    //? }
         hits.clear();g.fill(0,0,width,height,SettingsPalette.background)
         g.fill(8,8,width-8,height-8,SettingsPalette.surface)
         text(g,font.plainSubstrByWidth(title.string,(right-134).coerceAtLeast(30)),16,18,SettingsPalette.accent)
@@ -165,7 +170,11 @@ class WarpListScreen(private val parent: Screen?, private val autoPartyChanged: 
         }
         statusLines().forEachIndexed { i,line -> g.text(font,line,16,footerTop+i*10,SettingsPalette.muted,false) }
         button(g,"Done",right-60,height-34,60,mx,my) { onClose() }
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g,mx,my,delta)
+        //? }
         priorityPopup?.let { (player, critter) -> renderPriorityPopup(g, player, critter, mx, my) }
     }
     private fun invitePreferences(g: GuiGraphicsExtractor, player: String) {

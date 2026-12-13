@@ -3,7 +3,11 @@ package net.johnceo.sparklingmutuals.safari
 import net.johnceo.sparklingmutuals.hud.HudFonts
 import net.johnceo.sparklingmutuals.safari.ui.CritterNames
 import net.minecraft.client.gui.GuiGraphicsExtractor
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines
+*///? } else {
 import net.minecraft.client.renderer.RenderPipelines
+//? }
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
 import net.minecraft.util.ARGB
@@ -151,7 +155,11 @@ internal object DoomspiralCabinetRenderer {
                 if ((base + row) % 6 == 0) {
                     val phase = frame.elapsed * 3f + index
                     val bob = (sin(phase) * 2f).toInt()
+                    //? if >=26.4 {
+                    /*g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, icon, x - 19, y - 25 + bob,
+                    *///? } else {
                     g.blit(RenderPipelines.GUI_TEXTURED, icon, x - 19, y - 25 + bob,
+                    //? }
                         0f, 0f, 38, 50, 230, 307, 230, 307, -1)
                     repeat(6) { particle ->
                         val angle = phase + particle * PI / 3

@@ -14,7 +14,7 @@ object CommandHelp {
         "!dt [reason]",
         "!m [biome]",
         "!mutuals",
-        "(!missing|!tickets|!captures|!sparkling) [IGN]",
+        "(!missing|!tickets|!captures|!sparkling|!weight) [IGN]",
         "!sparkling <critter> | !sparkling player <IGN>",
         "!since [unique|dye|<critter>]",
         "!profit [session|lifetime|week|day]",
@@ -27,6 +27,7 @@ object CommandHelp {
         add("/unique | /fc | /sparkle" to "Set Safari mode. /fullclear and /full clear also work")
         add("/hotspot [preferences]" to "Toggle Hotspot assigning or rank biomes")
         add("/sparkling [IGN…|party] | /captures" to "Look up collections or view current-run captures")
+        add("/safariweight [IGN]" to "Look up Safari Weight for yourself or another player")
         add("/sm partyfinder or /smpf" to "Browse and list Safari parties")
         add("/ticket [IGN]" to "View Safari ticket counts for yourself or another player")
         add("/rates | /profits [ticket]" to "Estimate runs per sparkling or rank critters by coins per run")

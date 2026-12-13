@@ -48,6 +48,7 @@ class HauntedDropAndPanelFixTest {
             sparklingChecks.chat("A Gimmiegold appeared out of nowhere and gobbled up your Shining Coin!")
         }
     }
+    @WithOptionalSparklingChecks
     @Test fun `coin ESP survives pickups inventory use and mode switches until discovery gate excludes it`() {
         val state = FloorDropState()
         state.inventory(listOf("Shining Coin" to 2))
@@ -55,20 +56,20 @@ class HauntedDropAndPanelFixTest {
         state.inventory(emptyList(), initial = false)
         for (mode in SafariMode.entries + SafariMode.entries.reversed()) {
             assertTrue(state.needed(FloorDropType.COIN, mode, party("Gimmiegold")))
-            assertEquals(mode != SafariMode.SPARKLING, state.needed(FloorDropType.COIN, mode, party()))
+            assertEquals(mode == SafariMode.FULL_CLEAR, state.needed(FloorDropType.COIN, mode, party()))
         }
     }
-    @Test fun `Unique keeps remaining coins after pickups consumption and biome travel without a discovery need`() {
+    @WithOptionalSparklingChecks
+    @Test fun `Unique hides remaining coins after a pickup without a discovery need`() {
         val state = FloorDropState()
-        state.startingGrant(FloorDropType.COIN)
         state.inventory(listOf("Shining Coin" to 2))
         assertTrue(state.needed(FloorDropType.COIN, SafariMode.UNIQUE, party()))
         state.record("FLOOR DROP! You found Shining Coin!", SafariBiome.HAUNTED)
-        assertTrue(state.needed(FloorDropType.COIN, SafariMode.UNIQUE, party()))
+        assertFalse(state.needed(FloorDropType.COIN, SafariMode.UNIQUE, party()))
         state.record("FLOOR DROP! You found Shining Coin!", SafariBiome.HAUNTED)
         state.inventory(emptyList(), initial = false)
         state.visit(SafariBiome.CAVERN); state.visit(SafariBiome.HAUNTED)
-        assertTrue(state.needed(FloorDropType.COIN, SafariMode.UNIQUE, party()))
+        assertFalse(state.needed(FloorDropType.COIN, SafariMode.UNIQUE, party()))
         assertTrue(state.needed(FloorDropType.COIN, SafariMode.UNIQUE, party("Gimmiegold")))
         assertTrue(state.needed(FloorDropType.COIN, SafariMode.FULL_CLEAR, party()))
         state.reset()

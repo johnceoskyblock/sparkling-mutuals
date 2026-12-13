@@ -48,8 +48,17 @@ internal class HotspotPreferencesScreen(private val parent: SafariConfigScreen? 
         addRenderableWidget(button)
     }
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mouseX = g.mouseX(); val mouseY = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //? }
+        //? if >=26.4 {
+        /*parent?.let { g.extractWithoutMouse { it.extractRenderState(g) } }
+        *///? } else {
         parent?.extractRenderState(g, -1, -1, delta)
+        //? }
         g.fill(0, 0, width, height, 0xB8000000.toInt())
         g.fill(left, top, left + panelWidth, top + PANEL_HEIGHT, SettingsPalette.border)
         g.fill(left + 1, top + 1, left + panelWidth - 1, top + PANEL_HEIGHT - 1, SettingsPalette.surface)
@@ -63,7 +72,11 @@ internal class HotspotPreferencesScreen(private val parent: SafariConfigScreen? 
             g.text(font, biome.label, left + 38, y + 7, HotspotGrid.biomeColor(biome), false)
         }
         if (saveFailed) g.text(font, "Could not save.", left + 12, top + 168, SettingsPalette.red, false)
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mouseX, mouseY, delta)
+        //? }
     }
 
     override fun onClose() { minecraft.smSetScreen(parent) }

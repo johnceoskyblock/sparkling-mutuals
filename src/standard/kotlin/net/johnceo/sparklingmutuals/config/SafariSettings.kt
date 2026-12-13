@@ -550,7 +550,11 @@ class SafariSettings {
             7 -> { apply(); saveSound()
                 Identifier.tryParse(ContestConfig.contestSound)?.let { id ->
                     net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(id).orElse(null)?.let { sound ->
+                        //? if >=26.4 {
+                        /*client.soundManager.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound),1f,ContestConfig.contestSoundVolume/100f))
+                        *///? } else {
                         client.soundManager.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,ContestConfig.contestSoundVolume/100f))
+                        //? }
                     }
                 }
             }

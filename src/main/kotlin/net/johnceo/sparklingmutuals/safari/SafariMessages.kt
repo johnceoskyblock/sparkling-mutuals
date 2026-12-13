@@ -25,7 +25,8 @@ object SafariMessages {
         }
         return raw.split(separators).map(SafariRules::strip).filter(String::isNotEmpty)
     }
-    fun enteredBy(line: String, player: String) = entry.matchEntire(line)?.groupValues?.get(1).equals(player, true)
+    fun entryPlayer(line: String) = entry.matchEntire(line)?.groupValues?.get(1)
+    fun enteredBy(line: String, player: String) = entryPlayer(line).equals(player, true)
     fun joinedBy(line: String, player: String) = joined.matchEntire(line)?.groupValues?.get(1).equals(player, true)
     fun summoningLeader(line: String) = summons.matchEntire(line)?.groupValues?.get(1)
 }

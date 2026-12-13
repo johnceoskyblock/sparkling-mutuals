@@ -7,8 +7,13 @@ import net.minecraft.network.chat.Component
 
 /** Native button interaction/narration, with the same surfaces as the settings workspace. */
 class ThemedButton private constructor(x: Int,y: Int,w: Int,h: Int,label: Component,action: OnPress, private val primary: Boolean) : Button(x,y,w,h,label,action,DEFAULT_NARRATION) {
+    //? if >=26.4 {
+    /*override fun extractContents(g: GuiGraphicsExtractor) {
+        val highlighted=isHovered || isFocused
+    *///? } else {
     override fun extractContents(g: GuiGraphicsExtractor,mx: Int,my: Int,delta: Float) {
         val highlighted=isHoveredOrFocused
+    //? }
         val fill = when {
             highlighted && active -> if (primary) SettingsPalette.selected else SettingsPalette.hover
             primary && active -> SettingsPalette.hover

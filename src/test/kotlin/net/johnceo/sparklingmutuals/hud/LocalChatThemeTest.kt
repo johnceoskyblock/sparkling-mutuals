@@ -10,7 +10,16 @@ class LocalChatThemeTest {
         assertEquals(listOf("[SM] Warning", "[SM] Ready", "[SM] Details"),
             LocalChat.lines("§b[Sparkling Mutuals] Warning\n[SM] Ready\nDetails"))
         assertEquals(listOf("[SM] §cError"), LocalChat.lines("[SM] §cError"))
+        //? if >=26.4 {
+        /*val plain = buildList {
+            LocalChat.component("Ready").visitUnbounded(net.minecraft.network.chat.FormattedText.StyledContentConsumer<Unit> { style, part ->
+                add(net.minecraft.network.chat.Component.literal(part).withStyle(style))
+                java.util.Optional.empty()
+            }, net.minecraft.network.chat.Style.EMPTY)
+        }
+        *///? } else {
         val plain = LocalChat.component("Ready").toFlatList()
+        //? }
         assertEquals(SafariTheme.CHAT_ACCENT, plain.first().style.color?.value)
         assertEquals(SafariTheme.CHAT_TEXT, plain.last().style.color?.value)
     }

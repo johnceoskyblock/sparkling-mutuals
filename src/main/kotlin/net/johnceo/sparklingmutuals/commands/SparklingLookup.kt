@@ -10,6 +10,7 @@ import net.johnceo.sparklingmutuals.LocalChat
 import net.johnceo.sparklingmutuals.api.ApiFailure
 import net.johnceo.sparklingmutuals.api.HypixelApi
 import net.johnceo.sparklingmutuals.api.SafariProfile
+import net.johnceo.sparklingmutuals.history.OwnStats
 import net.johnceo.sparklingmutuals.party.PartyManager
 import net.johnceo.sparklingmutuals.safari.SafariBiome
 import net.johnceo.sparklingmutuals.safari.SafariRoster
@@ -32,6 +33,18 @@ object SparklingLookup {
 
     fun register() {
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
+            dispatcher.register(ClientCommands.literal("safariweight")
+                .executes {
+                    Minecraft.getInstance().player?.let { player ->
+                        card(player.name.string, weightOnly = true, uuid = player.uuid.toString())
+                    }
+                    1
+                }
+                .then(ClientCommands.argument("player", StringArgumentType.word())
+                    .executes {
+                        card(StringArgumentType.getString(it, "player"), weightOnly = true)
+                        1
+                    }))
             dispatcher.register(ClientCommands.literal("sm").then(ClientCommands.literal("sparklingplayer")
                 .then(ClientCommands.argument("player", StringArgumentType.word()).executes {
                     card(StringArgumentType.getString(it, "player"))
@@ -55,28 +68,39 @@ object SparklingLookup {
     private fun tell(text: String) { Minecraft.getInstance().player?.sendSystemMessage(LocalChat.component(text)) }
     private fun failure(error: Throwable) = (error as? ApiFailure)?.message ?: "Lookup failed. Try again."
 
-    private fun card(name: String) {
+    private fun card(name: String, weightOnly: Boolean = false, uuid: String? = null) {
         val client = Minecraft.getInstance()
         val connection = client.connection
         val account = client.player?.uuid
         tell("[SM] Looking up $name...")
         executor.submit {
-            val result = runCatching { HypixelApi.getSafariProfile(HypixelApi.getPlayerUuid(name)) }
+            val result = runCatching { HypixelApi.getSafariProfile(uuid ?: HypixelApi.getPlayerUuid(name)) }
             client.execute {
                 if (client.connection !== connection || client.player?.uuid != account) return@execute
-                result.onFailure { tell("[SM] ${failure(it)}") }.onSuccess { show(name, it) }
+                result.onFailure { tell("[SM] ${failure(it)}") }.onSuccess { profile ->
+                    if (weightOnly) {
+                        tell("[SM] §f$name §7Safari Weight: §6${SafariLookup.formatSafariWeight(profile.safariWeight)}")
+                    } else {
+                        show(name, profile)
+                    }
+                }
             }
         }
     }
 
     private fun show(name: String, profile: SafariProfile) {
         val player = Minecraft.getInstance().player ?: return
+        if (player.name.string.equals(name, ignoreCase = true)) {
+            OwnStats.observeSafariWeight(profile.safariWeight)
+            if (profile.safariWeight != null) OwnStats.announceApiAchievements()
+        }
         val hover = hover(profile.caught, profile.missing)
         wide.add(hover)
         val lines = buildList<Component> {
             fun line(text: String) { add(Component.literal(text)) }
             line("§6§l$name")
             line("§7Hunting level §f${profile.huntingLevel?.let { if (it > 60) "%.2f".format(it) else it.toInt().toString() } ?: "?"}")
+            line("§7Safari Weight: §6" + SafariLookup.formatSafariWeight(profile.safariWeight))
             line("§f${profile.caught.size}§7/${SafariRoster.all.size} sparklings §8(hover to expand)")
             profile.totalCaptured?.let { total ->
                 val repeats = profile.duplicateSparklings ?: 0L

@@ -121,7 +121,12 @@ object SparklingMutuals : ModInitializer {
         HudElementRegistry.attachElementBefore(
             VanillaHudElements.CHAT,
             id("contest_hud")
+        //? if >=26.4 {
+        /*) { graphics ->
+            val deltaTracker = Minecraft.getInstance().deltaTracker
+        *///? } else {
         ) { graphics, deltaTracker ->
+        //? }
             if (DoomspiralLottery.active) return@attachElementBefore
             ContestHud.render(graphics, deltaTracker)
             SafariAssist.render(graphics)

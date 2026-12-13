@@ -54,7 +54,12 @@ class PartyFinderScreen(private val parent:Screen?=null):Screen(Component.litera
   val key="${PartyFinder.parties}:${PartyFinder.busy}:${PartyFinder.hosting}:${PartyFinder.pending?.id}"
   if(key!=previous){previous=key;rebuildWidgets()}
  }
+ //? if >=26.4 {
+ /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+     val mouseX = g.mouseX(); val mouseY = g.mouseY(); val delta = g.partialTicks()
+ *///? } else {
  override fun extractRenderState(g:GuiGraphicsExtractor,mouseX:Int,mouseY:Int,delta:Float){
+ //? }
   g.fill(0,0,width,height,0xE0101218.toInt());g.fill(left,top,left+panelWidth,height-10,SettingsPalette.surface)
   g.text(HudFonts.font,title,left+12,top+10,SettingsPalette.accent,false)
    visible().drop(page*pageSize).take(pageSize).forEachIndexed{index,party->val y=top+88+index*57
@@ -67,7 +72,11 @@ class PartyFinderScreen(private val parent:Screen?=null):Screen(Component.litera
    }
    if(visible().isEmpty())g.text(HudFonts.font,"No matching parties listed.",left+16,top+94,SettingsPalette.muted,false)
   g.text(HudFonts.font,HudFonts.font.plainSubstrByWidth(PartyFinder.status,panelWidth-105),left+12,height-23,SettingsPalette.muted,false)
+  //? if >=26.4 {
+  /*super.extractRenderState(g)
+  *///? } else {
   super.extractRenderState(g,mouseX,mouseY,delta)
+  //? }
  }
  override fun onClose(){minecraft.smSetScreen(parent)}
  override fun isPauseScreen()=false
@@ -115,12 +124,21 @@ class PartyFinderCreateScreen(private val browser:PartyFinderScreen):Screen(Comp
   button("Back",left+panelWidth-76,height-32,66){onClose()}
  }
  override fun tick(){val key="${PartyFinder.busy}:${PartyFinder.hosting}:${PartyFinder.requirementsSupported}";if(key!=previous){previous=key;rebuildWidgets()}}
+ //? if >=26.4 {
+ /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+     val mouseX = g.mouseX(); val mouseY = g.mouseY(); val delta = g.partialTicks()
+ *///? } else {
  override fun extractRenderState(g:GuiGraphicsExtractor,mouseX:Int,mouseY:Int,delta:Float){
+ //? }
   g.fill(0,0,width,height,0xE0101218.toInt());g.fill(left,top,left+panelWidth,height-10,SettingsPalette.surface)
   g.text(HudFonts.font,title,left+12,top+10,SettingsPalette.accent,false)
   g.text(HudFonts.font,if(PartyFinder.requirementsSupported) "Minimum Safari Level" else "Requirements unavailable",left+12,top+82,SettingsPalette.muted,false)
   g.text(HudFonts.font,HudFonts.font.plainSubstrByWidth(if(levelError) "Enter a positive Safari level or leave it blank." else PartyFinder.status,panelWidth-105),left+12,height-23,SettingsPalette.muted,false)
+  //? if >=26.4 {
+  /*super.extractRenderState(g)
+  *///? } else {
   super.extractRenderState(g,mouseX,mouseY,delta)
+  //? }
  }
  override fun onClose(){minecraft.smSetScreen(browser)}
  override fun isPauseScreen()=false
