@@ -7,6 +7,27 @@ async function auth(id:string){const r=await SELF.fetch('https://backup.test/v1/
 async function routing(id:string,token:string,unusableMs=30000,lobby='m123'){const r=await SELF.fetch('https://backup.test/v1/route',{method:'POST',headers:{Authorization:`Bearer ${token}`},body:JSON.stringify({version:1,lobby,self:id,roster:[a,b],nonce:id,action:'check',unusableMs})});expect(r.status).toBe(200);return r.json() as Promise<any>;}
 async function socket(id:string,token:string,gen:string,roster=[a,b],transport=1,lobby='m123'){const r=await SELF.fetch('https://backup.test/v1/sync',{headers:{Upgrade:'websocket',Authorization:`Bearer ${token}`,'X-SafariUtils-Lobby':lobby,'X-SafariUtils-Player':id,'X-SafariUtils-Roster':roster.join(','),'X-SM-Generation':gen,'X-SM-Visit':id,...(transport>1?{'X-SafariUtils-Sync-Protocol':String(transport)}:{})}});expect(r.status).toBe(101);const ws=r.webSocket!;ws.accept();const frames:any[]=[];ws.addEventListener('message',e=>{frames.push(JSON.parse(e.data as string));});return {ws,frames};}
 async function flush(){await new Promise(resolve=>setTimeout(resolve,30));}
+it('persists elected announcer across eviction and next lobby',async()=>{
+ const token=await auth(a),r=await routing(a,token),x=await socket(a,token,r.generation);
+ let seq=0;const send=(kind:string,payload:object)=>x.ws.send(JSON.stringify({sequence:++seq,kind,payload:JSON.stringify({version:1,...payload})}));
+ send('F',{action:'begin'});send('F',{action:'done'});
+ send('H',{action:'hello',display:false,ticketed:true,leader:false,canAnnounce:true,present:[a,b],locked:{}});
+ send('H',{action:'report',player:a,biome:'ICY'});send('H',{action:'report',player:b,biome:'FOREST'});
+ const ns=(env as unknown as Env).COORDINATOR,stub=ns.get(ns.idFromName('coordinator-v1'));
+ const stored=()=>runInDurableObject(stub,(_instance:any,state)=>JSON.parse(state.storage.sql.exec<{allocation:string}>('SELECT allocation FROM rooms WHERE id=?',r.generation).one().allocation));
+ await expect.poll(async()=>Object.keys((await stored()).locks).length,{timeout:2000,interval:10}).toBe(2);
+ await runInDurableObject(stub,async(instance:any,state)=>{
+  const row=state.storage.sql.exec<{allocation:string}>('SELECT allocation FROM rooms WHERE id=?',r.generation).one(),allocation=JSON.parse(row.allocation);
+  for(const id of Object.keys(allocation.assignedAt))allocation.assignedAt[id]=Date.now()-3000;
+  state.storage.sql.exec('UPDATE rooms SET allocation=? WHERE id=?',JSON.stringify(allocation),r.generation);await instance.alarm();
+ });
+ await expect.poll(async()=>(await stored()).announcer,{timeout:2000,interval:10}).toBe(a);
+ expect(x.frames[0].features).toContain('hotspot-announcer-v1');
+ x.ws.close();await flush();await evictDurableObject(stub);
+ const next=await routing(a,token,30000,'m987');
+ const state=await runInDurableObject(stub,(_instance:any,state)=>JSON.parse(state.storage.sql.exec<{allocation:string}>('SELECT allocation FROM rooms WHERE id=?',next.generation).one().allocation));
+ expect(state.previousAnnouncer).toBe(a);expect(state.announcerFrozen).toBe(false);
+});
 it('welcomes a player with only their cached hotspot order across Safari lobbies',async()=>{
  const ta=await auth(a),tb=await auth(b),first=await routing(a,ta);
  const x=await socket(a,ta,first.generation);

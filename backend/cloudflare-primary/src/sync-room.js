@@ -17,6 +17,9 @@ const ALLOWED_TYPES = new Set(["A", "N", "U", "S"]);
 
 // Preserve the admitted client's visit identity on the wire. Peers and storage use the canonical run.
 function clientFrame(frame,attachment) {
+  // Legacy clients key off leader, so never expose a fallback's notices to peers.
+  if(frame.type==='hotspots' && 'announcer' in frame.payload && frame.payload.announcer!==attachment.rawSelf)
+    frame={...frame,payload:{...frame.payload,notifications:[]}};
   const alias=attachment.wireRun;
   if(!alias)return frame;
   if(frame.type==='hotspots' && frame.payload.run===attachment.runId)
@@ -131,7 +134,7 @@ export class SyncRoom {
         }
       }
       server.send(JSON.stringify({ hotspotPreference:attachment.preference, type: "welcome", self: attachment.self, connectionId:attachment.connectionId,
-        roster: attachment.roster, features: [...(attachment.efficient?[TRANSPORT_FEATURE,"roster-expand-v1","visit-ended-v1"]:[]), "room-sparklings-v1", ...(attachment.rawRoster && this.env?.PARTY_COORDINATION ? [RUN_FEATURE,COMPLETION_FEATURE] : []), ...(attachment.rawRoster && this.env?.PARTY_COORDINATION ? ["biome-reports-v1", ...(Date.now() >= this.coordinationRetryAt ? ["hotspots-v1",...(preferenceEnabled ? ["hotspot-preferences-v1"] : [])] : [])] : [])] }));
+        roster: attachment.roster, features: [...(attachment.efficient?[TRANSPORT_FEATURE,"roster-expand-v1","visit-ended-v1"]:[]), "room-sparklings-v1", ...(attachment.rawRoster && this.env?.PARTY_COORDINATION ? [RUN_FEATURE,COMPLETION_FEATURE] : []), ...(attachment.rawRoster && this.env?.PARTY_COORDINATION ? ["biome-reports-v1", ...(Date.now() >= this.coordinationRetryAt ? ["hotspots-v1","hotspot-announcer-v1",...(preferenceEnabled ? ["hotspot-preferences-v1"] : [])] : [])] : [])] }));
   }
   async expand(socket,a,v) {
     const ids=v.roster;
@@ -450,7 +453,7 @@ export class SyncRoom {
     const latest=socket && this.hotspotDeliveries.get(socket);
     if(message.action==='report' && latest && accepted?.run===attachment.runId
         && accepted.visit===attachment.visitId && accepted.values[message.player]===message.biome) {
-      if(attachment.wireRun)this.deliver(socket,JSON.parse(latest));else socket.send(latest);
+      this.deliver(socket,JSON.parse(latest));
       return;
     }
     const shared=socket && this.hotspotSnapshots.get(socket);

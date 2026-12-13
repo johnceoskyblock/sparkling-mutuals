@@ -15,6 +15,15 @@ export async function historyRequest(authority,input,path) {
       result=input.readRoster===true ? {orders} : {order:orders[actor]};return;
     }
     let group=authority.load(key);
+    if(path==='/announcer') {
+      if(!group || group.epoch!==input.epoch || !(input.announcer===null || roster.includes(input.announcer))
+          || !Number.isSafeInteger(input.selectedAt) || input.selectedAt>now){result={status:400};return;}
+      if(input.selectedAt >= (group.announcerSelectedAt ?? 0) && input.announcer!==null) {
+        group.previousAnnouncer=input.announcer;group.announcerSelectedAt=input.selectedAt;
+        group.touched=now;authority.save(key,group,now);await authority.arm();
+      }
+      result={ok:true};return;
+    }
     if(!group) {
       if(!authority.reserveGroup())return;
       group={roster,epoch:crypto.randomUUID(),wins:{},runs:{},touched:now};
@@ -44,7 +53,7 @@ export async function historyRequest(authority,input,path) {
         if(expiry>=connection.expires && !(pointer.groupKey && pointer.groupKey===input.sourceKey && previousGroups.get(pointer.groupKey)?.epoch===pointer.epoch)){result={status:409};return;}
       }
       if(roster.some(id=>pointers.get('m:'+id) && pointers.get('m:'+id).epoch!==group.epoch)) {
-        group.epoch=crypto.randomUUID();group.wins={};group.receipts={};group.membershipExpires=0;
+        group.epoch=crypto.randomUUID();group.wins={};group.receipts={};group.membershipExpires=0;delete group.previousAnnouncer;delete group.announcerSelectedAt;
       }
       const updates={};
       group.membershipExpires=Math.max(connection.expires,group.membershipExpires ?? 0,...[...pointers.values()].map(p=>p.expires ?? 0));
@@ -62,7 +71,7 @@ export async function historyRequest(authority,input,path) {
         group.transfers[room]={at:now,admissionId:input.admissionId,previous};
       }
       delete group.runs[room];
-      result={wins:group.wins,epoch:group.epoch,previous};
+      result={wins:group.wins,epoch:group.epoch,previous,previousAnnouncer:group.previousAnnouncer ?? null};
     } else {
       const run=input.run;
       if(!run || run.room!==room || !Array.isArray(run.roster) || [...run.roster].sort().join()!==[...roster].sort().join()

@@ -10,6 +10,9 @@ export class Allocation {
  members:Record<string,Member>={};assignedAt:Record<string,number>={};acknowledged:string[]=[];instructed:Record<string,Biome>={};seeded:Fairness|null=null;
  preferences:Record<string,Biome[]>={};grants:Record<string,Record<string,number>>={};
  backupWins:Record<string,number>={};
+ announcerMode=false;announcerFrozen=false;announcer:string|null=null;previousAnnouncer:string|null=null;
+ announcerClients:Record<string,boolean>={};
+ announcerSelectedAt=0;announcerRecorded=false;
  constructor(public roster:string[],backupWins:Record<string,number>={}){this.backupWins={...backupWins};this.fairness={...backupWins};}
  static restore(value:unknown):Allocation{const v=value as Allocation;return Object.assign(new Allocation(v.roster),v);}
  toJSON(){return {...this};}
@@ -45,12 +48,15 @@ export class Allocation {
  }
  hello(id:string,input:unknown,now:number){
   const h=object(input);check(h,typeof h.display==='boolean'&&typeof h.leader==='boolean'&&(h.ticketed===undefined||typeof h.ticketed==='boolean'));
+  check(h,h.canAnnounce===undefined||typeof h.canAnnounce==='boolean');
   check(h,Array.isArray(h.present)&&h.present.length<=4);const present=(h.present as unknown[]).map(uuid);check(h,present.every(p=>this.roster.includes(p)));
   if(h.hotspotPreference!==undefined){check(h,Array.isArray(h.hotspotPreference)&&h.hotspotPreference.length===4&&new Set(h.hotspotPreference).size===4&&(h.hotspotPreference as unknown[]).every(v=>BIOMES.includes(v as Biome)));this.preferences??={};this.preferences[id]=h.hotspotPreference as Biome[];}
   if(h.startingItems!==undefined){const grants=object(h.startingItems);this.grants??={};this.grants[id]??={};for(const key of ['birdFood','shiningCoins'])if(grants[key]!==undefined)this.grants[id][key]=integer(grants[key],0,256);}
   this.importLocks(parseLocks(h.locked,this.roster));
   for(const p of [id,...present]){check(p,this.roster.includes(p));this.members[p]??={present:true,ticketed:!!this.reports[p],display:false,displayed:false,left:false,connected:false};if(!this.members[p].left)this.members[p].present=true;}
   const m=this.members[id];if(m.left)return;
+  if(h.canAnnounce!==undefined){this.announcerMode=true;this.announcerClients[id]=h.canAnnounce as boolean;}
+  else delete this.announcerClients[id];
   Object.assign(m,{connected:true,assignmentClient:true,display:h.display,ticketed:h.ticketed===true||!!this.reports[id]});if(m.display&&this.locks[id])m.displayed=true;
   if(h.leader)this.leader=id;else if(this.leader===id)this.leader=null;
   if(this.initialDone&&this.eligible().some(p=>!this.locks[p]))this.due??=now+250;
@@ -72,6 +78,7 @@ export class Allocation {
    expected.length>0&&expected.every(id=>reported.includes(id))?now:this.firstReport+30000;
  }
  allocate(now:number,ready=true):boolean{
+  if(ready&&!this.conflict)this.electAnnouncer(now);
   if(!ready||this.conflict||this.due===null||now<this.due)return false;
   const pending=this.eligible().filter(id=>!this.locks[id]);const available=BIOMES.filter(b=>!Object.values(this.locks).includes(b));
   for(const b of available){const candidates=pending.filter(id=>this.reports[id]===b).sort((a,b)=>(this.fairness[a]??0)-(this.fairness[b]??0)||order(a,b));
@@ -88,13 +95,26 @@ export class Allocation {
   for(const id of pending)if(this.locks[id]){this.assignedAt[id]=now;if(this.members[id].display)this.members[id].displayed=true;}
   this.initialDone=true;this.due=null;this.revision++;return true;
  }
+ private authority(){return this.announcerMode?(this.announcerFrozen?this.announcer:null):this.leader;}
+ private activeAnnouncer(id:string){return this.members[id]?.connected&&!this.members[id].left&&
+  (this.announcerClients[id]===undefined||this.announcerClients[id]===true&&this.members[id].present&&this.members[id].ticketed);}
+ private electAnnouncer(now:number){
+  if(!this.announcerMode||this.announcerFrozen||!Object.values(this.assignedAt).some(at=>now>=at+2000))return;
+  const live=(id:string)=>this.members[id]?.connected&&!this.members[id].left;
+  const candidates=this.eligible().filter(id=>live(id)&&this.announcerClients[id]===true).sort();
+  const legacy=this.leader&&live(this.leader)&&this.announcerClients[this.leader]===undefined;
+  this.announcer=legacy?this.leader:candidates.includes(this.previousAnnouncer!)?this.previousAnnouncer:
+   candidates.includes(this.leader!)?this.leader:candidates[0]??null;
+  this.announcerFrozen=true;this.announcerSelectedAt=now;this.revision++;
+ }
  leave(id:string){if(this.members[id]){this.members[id].left=true;this.members[id].connected=false;}if(this.leader===id)this.leader=null;this.revision++;}
  disconnect(id:string){if(this.members[id])this.members[id].connected=false;if(this.leader===id)this.leader=null;this.revision++;}
- ack(sender:string,id:string){check(id,sender===this.leader&&id.startsWith(this.run+':'));const player=id.slice(this.run.length+1);check(player,!!this.locks[player]);if(!this.acknowledged.includes(id))this.acknowledged.push(id);this.instructed[player]=this.locks[player];this.revision++;}
+ ack(sender:string,id:string){check(id,sender===this.authority()&&this.activeAnnouncer(sender)&&id.startsWith(this.run+':'));const player=id.slice(this.run.length+1);check(player,!!this.locks[player]);if(!this.acknowledged.includes(id))this.acknowledged.push(id);this.instructed[player]=this.locks[player];this.revision++;}
  snapshot(now:number,recipient:string,ready=true){
-  const notifications=this.conflict||!ready||this.leader!==recipient||!this.members[recipient]?.connected?[]:Object.entries(this.locks).filter(([id])=>{
+  const announcer=this.authority();
+  const notifications=this.conflict||!ready||announcer!==recipient||!this.activeAnnouncer(recipient)?[]:Object.entries(this.locks).filter(([id])=>{
    const m=this.members[id];return m?.present&&m.ticketed&&!m.left&&!m.displayed&&!m.display&&now-(this.assignedAt[id]??now)>=2000&&!this.acknowledged.includes(`${this.run}:${id}`)&&this.instructed[id]!==this.locks[id];
   }).map(([player,b])=>({id:`${this.run}:${player}`,player,biome:b}));
-  return {version:1,run:this.run,revision:this.revision,assignments:this.locks,fairness:this.fairness,leader:this.leader,notifications,conflict:this.conflict,initialDone:this.initialDone};
+  return {version:1,run:this.run,revision:this.revision,assignments:this.locks,fairness:this.fairness,leader:this.leader,announcer,notifications,conflict:this.conflict,initialDone:this.initialDone};
  }
 }
