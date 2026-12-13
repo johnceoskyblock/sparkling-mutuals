@@ -14,7 +14,7 @@ import java.security.MessageDigest
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
-data class TargetSpec(val minecraft: String, val fabricApi: String, val hmApi: String)
+data class TargetSpec(val minecraft: String, val fabricApi: String, val hmApi: String, val loader: String)
 interface VerifiedAsset {
     val path: Path
     val size: Long
@@ -25,7 +25,7 @@ data class VerifiedJar(override val path: Path, val minecraft: String, val modVe
 data class VerifiedManifest(override val path: Path, override val size: Long, override val sha256: String) : VerifiedAsset
 
 private const val MANIFEST = "build-manifest.json"
-internal val minecraftTargets = setOf("26.2", "26.3")
+internal val minecraftTargets = setOf("26.2", "26.3", "26.4")
 
 fun collectDistribution(paths: List<Path>, targets: List<TargetSpec>, modVersion: String, destination: Path,
     editions: Set<Edition> = setOf(Edition.FULL)): List<VerifiedJar> {
@@ -127,7 +127,7 @@ fun verifyJar(path: Path, target: TargetSpec, modVersion: String, edition: Editi
             require(declaredEdition == edition.id) { "Incorrect mod edition" }
             verifyEditionContents(edition, names)
             val depends = metadata["depends"] as? Map<*, *> ?: error("Missing dependency metadata")
-            require(depends["minecraft"] == target.minecraft && depends["java"] == ">=25" && depends["fabricloader"] == ">=0.19.5") { "Incorrect target/Java/loader metadata" }
+            require(depends["minecraft"] == target.minecraft && depends["java"] == ">=25" && depends["fabricloader"] == ">=${target.loader}") { "Incorrect target/Java/loader metadata" }
             require(depends["fabric-api"] != null && accepts(depends["fabric-api"], target.fabricApi)) { "Incompatible Fabric API" }
             require(depends["fabric-language-kotlin"] != null && accepts(depends["fabric-language-kotlin"], "1.14.1+kotlin.2.4.20")) { "Incompatible Fabric Kotlin" }
             val main = (metadata["entrypoints"] as? Map<*, *>)?.get("main") as? List<*>
@@ -162,7 +162,7 @@ fun verifyJar(path: Path, target: TargetSpec, modVersion: String, edition: Editi
                 require(!(mod["id"] as? String).orEmpty().contains("devauth", ignoreCase = true)) { "DevAuth must not ship" }
                 val requirements = mod["depends"] as? Map<*, *> ?: emptyMap<Any, Any>()
                 require(accepts(requirements["minecraft"], target.minecraft) && accepts(requirements["java"], "25") &&
-                    accepts(requirements["fabricloader"], "0.19.5") && accepts(requirements["fabric-api"], target.fabricApi)) { "Incompatible nested metadata: $file" }
+                    accepts(requirements["fabricloader"], target.loader) && accepts(requirements["fabric-api"], target.fabricApi)) { "Incompatible nested metadata: $file" }
                 if (file == hm) require(mod["id"] == "hm-api" && mod["version"] == target.hmApi) { "Incorrect HM API" }
 
             }
@@ -214,7 +214,7 @@ private fun verifyEditionContents(edition: Edition, names: List<String>) {
 
 fun verifyDistribution(paths: List<Path>, targets: List<TargetSpec>, modVersion: String,
     editions: Set<Edition> = setOf(Edition.FULL)): List<VerifiedJar> {
-    require(targets.map { it.minecraft }.toSet() == minecraftTargets && targets.size == minecraftTargets.size) { "Expected Minecraft 26.2 and 26.3" }
+    require(targets.map { it.minecraft }.toSet() == minecraftTargets && targets.size == minecraftTargets.size) { "Expected Minecraft 26.2, 26.3 and 26.4" }
     val count = targets.size * editions.size
     require(count > 0 && paths.size == count && paths.map { it.toAbsolutePath().normalize() }.distinct().size == count) { "Missing or duplicate target JARs" }
     val verified = editions.flatMap { edition ->
@@ -225,17 +225,21 @@ fun verifyDistribution(paths: List<Path>, targets: List<TargetSpec>, modVersion:
         }
     }
     // Platform adapters compile differently, but every target must ship the same feature classes and assets.
+    val targetSpecificPipelines = setOf("renderType", "createType").map {
+        "net/johnceo/sparklingmutuals/compat/WorldRenderCompat\$${it}\$pipeline\$1.class"
+    }
     fun contents(path: Path): Map<String, String> = ZipFile(path.toFile()).use { zip ->
         zip.entries().asSequence().filter { !it.isDirectory && !it.name.startsWith("META-INF/") && it.name != "fabric.mod.json" }
             .associate { entry -> entry.name to if (entry.name.endsWith(".class")) "class" else
                 zip.getInputStream(entry).use { MessageDigest.getInstance("SHA-256").digest(bytes(it)) }.joinToString("") { "%02x".format(it) } }
     }
     verified.groupBy { it.edition }.values.forEach { jars ->
-        val baseline = contents(jars.first().path)
+        val baseline = contents(jars.first().path).let { if (jars.first().minecraft == "26.4") it - targetSpecificPipelines else it }
         jars.drop(1).forEach { jar ->
-            val actual = contents(jar.path)
-            require(actual == baseline) { "Feature/resource parity differs for ${jar.edition.id} ${jar.minecraft}: " +
-                (baseline.keys + actual.keys).filter { baseline[it] != actual[it] }.joinToString() }
+            val actual = contents(jar.path).let { if (jar.minecraft == "26.4") it - targetSpecificPipelines else it }
+            val differences = (baseline.keys + actual.keys).filter { baseline[it] != actual[it] }
+            require(differences.isEmpty()) { "Feature/resource parity differs for ${jar.edition.id} ${jar.minecraft}: " +
+                differences.joinToString() }
         }
     }
     return verified

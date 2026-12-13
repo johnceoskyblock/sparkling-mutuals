@@ -290,7 +290,11 @@ object ContestTracker {
             val gain = min(1f, wanted - i)
 
             client.soundManager.play(
+                //? if >=26.4 {
+                /*SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), 1.0f, gain)
+                *///? } else {
                 SimpleSoundInstance.forUI(sound, 1.0f, gain)
+                //? }
             )
         }
     }

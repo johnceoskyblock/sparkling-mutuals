@@ -7,7 +7,7 @@ import buildlogic.Edition
 
 plugins {
     id("dev.kikugie.stonecutter")
-    id("net.fabricmc.fabric-loom") version "1.17.21" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
     kotlin("jvm") version "2.4.20" apply false
 }
 stonecutter active "26.2"
@@ -37,13 +37,14 @@ val verifyDistributions = tasks.register("verifyDistributions") {
 }
 val verifyReleaseMatrix = tasks.register("verifyReleaseMatrix") {
     group = "verification"
-    description = "Verifies all six edition/version JARs and prepares the GitHub release assets."
+    description = "Verifies all nine edition/version JARs and prepares the GitHub release assets."
 }
 
 gradle.projectsEvaluated {
     val targets = subprojects.sortedBy { it.name }
     fun spec(p: Project) = TargetSpec(p.property("minecraft_version").toString(),
-        p.property("fabric_api_version").toString(), p.property("hm_api_version").toString())
+        p.property("fabric_api_version").toString(), p.property("hm_api_version").toString(),
+        p.property("loader_version").toString())
     targets.forEach { p ->
         p.tasks.register("verifyTargetJar") {
             group = "verification"
@@ -57,7 +58,7 @@ gradle.projectsEvaluated {
             val destination = editionDistribution(edition).get().asFile
             collectDistribution(targets.map { it.tasks.named<Jar>("jar").get().archiveFile.get().asFile.toPath() },
                 targets.map(::spec), releaseVersion.get(), destination.toPath(), setOf(edition))
-            logger.lifecycle("Verified two-target distribution: $destination")
+            logger.lifecycle("Verified three-target distribution: $destination")
         }
     }
     verifyDistributions.configure {
@@ -67,7 +68,7 @@ gradle.projectsEvaluated {
             require(directory.isDirectory) { "Missing distribution directory: $directory" }
             verifyDistribution(directory.listFiles()!!.filter { it.isFile && it.extension == "jar" }.map { it.toPath() },
                 targets.map(::spec), releaseVersion.get(), setOf(edition))
-            logger.lifecycle("Verified both installable JARs in $directory")
+            logger.lifecycle("Verified three installable JARs in $directory")
         }
     }
     verifyReleaseMatrix.configure {
@@ -84,14 +85,14 @@ gradle.projectsEvaluated {
             val destination = layout.buildDirectory.dir("release-assets").get().asFile
             collectDistribution(matrix.map { it.path }, specs, version,
                 destination.toPath(), Edition.entries.toSet())
-            logger.lifecycle("Verified all six installable JARs. GitHub assets: $destination")
+            logger.lifecycle("Verified all nine installable JARs. GitHub assets: $destination")
         }
     }
     tasks.register<PublishReleaseTask>("publishVerifiedRelease") {
         group = "publishing"
         description = "Publishes a complete verified distribution, exclusively in the matching tag-push workflow."
         modVersion = releaseVersion
-        targetProperties = targets.associate { p -> val s = spec(p); s.minecraft to "${s.fabricApi}|${s.hmApi}" }
+        targetProperties = targets.associate { p -> val s = spec(p); s.minecraft to "${s.fabricApi}|${s.hmApi}|${s.loader}" }
         distributionDirectory = providers.gradleProperty("distributionDir").map { layout.projectDirectory.dir(it) }
             .orElse(layout.buildDirectory.dir("release-assets"))
     }

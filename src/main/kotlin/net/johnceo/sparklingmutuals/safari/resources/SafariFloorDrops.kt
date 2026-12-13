@@ -19,11 +19,20 @@ class FloorDropState {
     private val acquired = mutableMapOf<FloorDropType, Int>()
     private val inventoryPeak = mutableMapOf<FloorDropType, Int>()
     private val heldMaximum = mutableMapOf<FloorDropType, Int>()
-    fun startingGrant(type: FloorDropType) { heldMaximum[type] = maxOf(heldMaximum[type] ?: 0, 1) }
-    fun needed(type: FloorDropType, mode: SafariMode, party: PartySparklingState, profitableGimmiegold: Boolean = false): Boolean = when (type) {
+    private var startedWithCoin = false
+    fun startingGrant(type: FloorDropType) {
+        if (type == FloorDropType.COIN) startedWithCoin = true
+        heldMaximum[type] = maxOf(heldMaximum[type] ?: 0, 1)
+    }
+    fun needed(type: FloorDropType, mode: SafariMode, party: PartySparklingState, profitableGimmiegold: Boolean = false, gimmiegoldCaptured: Boolean = false): Boolean = when (type) {
         FloorDropType.LIME, FloorDropType.PURPLE, FloorDropType.ORANGE -> amount(type) == 0
         FloorDropType.ICEBREAKER -> mode == SafariMode.FULL_CLEAR && amount(type) == 0
-        FloorDropType.COIN -> mode != SafariMode.SPARKLING || party.needs("Gimmiegold") || profitableGimmiegold
+        FloorDropType.COIN -> when (mode) {
+            SafariMode.UNIQUE -> !startedWithCoin && (BiomeObjectiveConfig.needs("Gimmiegold", party, mode) ||
+                !gimmiegoldCaptured && (acquired[type] ?: 0) == 0)
+            SafariMode.SPARKLING -> party.needs("Gimmiegold") || profitableGimmiegold
+            else -> true
+        }
         FloorDropType.INCENSE -> amount(type) < 4 && (mode != SafariMode.SPARKLING || party.needs("Doomspiral"))
         FloorDropType.WORM, FloorDropType.BERRY, FloorDropType.SEEDS -> true
         FloorDropType.GENERIC -> false
@@ -105,12 +114,12 @@ class FloorDropState {
                 listOf(FloorDropType.LIME, FloorDropType.PURPLE, FloorDropType.ORANGE).any { needed(it, mode, party) }
             SafariBiome.FOREST -> configured && (mode != SafariMode.SPARKLING ||
                 listOf("Bluebird", "Parakeet", "Macaw").any(party::needs))
-            SafariBiome.HAUNTED -> configured && (needed(FloorDropType.COIN, mode, party, profitableGimmiegold) || needed(FloorDropType.INCENSE, mode, party))
+            SafariBiome.HAUNTED -> configured && (needed(FloorDropType.COIN, mode, party, profitableGimmiegold, (run?.captureProgress("Gimmiegold") ?: 0) > 0) || needed(FloorDropType.INCENSE, mode, party))
             SafariBiome.ICY -> fullClear && needed(FloorDropType.ICEBREAKER, mode, party)
             else -> false
         }
     }
-    fun reset() { inventoryPeak.clear(); acquired.clear(); heldMaximum.clear(); gemsReady = false; gems.clear(); pickaxes = 0; inventoryPickaxes = 0; incensePickups = 0; incenseReady = false; biome = null; override = null }
+    fun reset() { startedWithCoin = false; inventoryPeak.clear(); acquired.clear(); heldMaximum.clear(); gemsReady = false; gems.clear(); pickaxes = 0; inventoryPickaxes = 0; incensePickups = 0; incenseReady = false; biome = null; override = null }
 }
 
 object SafariFloorDrops {
@@ -130,11 +139,11 @@ object SafariFloorDrops {
         if (!SafariEspConfig.groups.getValue("floor").enabled || !sourceHighlightEnabled(type)) return false
         if (run?.gems?.placed(type) == true) return false
         if(type == FloorDropType.INCENSE && net.johnceo.sparklingmutuals.sync.SafariPartySync.doomSummoned()) return false
-        if (SafariEspConfig.floorAlwaysOn(type)) return true
+        if (SafariEspConfig.floorAlwaysOn(type) || type == FloorDropType.COIN && SafariEspConfig.alwaysOn("Gimmiegold")) return true
         if (type == FloorDropType.GENERIC) return SafariEspConfig.rewardDrops
         val party = SafariSparklingMode.state
         return (type != FloorDropType.INCENSE || drop.id in incenseIds) && enabled(drop.biome) &&
-            state.needed(type, mode, party, profitableGimmiegold())
+            state.needed(type, mode, party, profitableGimmiegold(), (run?.captureProgress("Gimmiegold") ?: 0) > 0)
     }
     fun enabled(biome: SafariBiome? = SafariAssist.biome): Boolean {
         state.visit(SafariAssist.biome)

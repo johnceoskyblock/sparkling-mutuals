@@ -29,7 +29,7 @@ class ReleasePublishingTest {
         assertTrue(api.release!!.state.draft); assertEquals(0,api.publications)
         api.failSecond=false
         publishVerifiedRelease(api,"v3.3.0","3.3.0",releaseFiles())
-        assertFalse(api.release!!.state.draft); assertEquals(2,api.release!!.state.assets.size); assertEquals(1,api.publications)
+        assertFalse(api.release!!.state.draft); assertEquals(3,api.release!!.state.assets.size); assertEquals(1,api.publications)
         val writes=api.writes
         assertEquals(ReleaseDecision.PUBLISHED_NOOP,publishVerifiedRelease(api,"v3.3.0","3.3.0",releaseFiles()))
         assertEquals(writes,api.writes)
@@ -66,7 +66,7 @@ class ReleasePublishingTest {
         assertEquals(0,api.writes); assertEquals(0,api.publications)
     }
 
-    @Test fun consolidatedReleasePublishesAllSixJarsAndManifest() {
+    @Test fun consolidatedReleasePublishesAllNineJarsAndManifest() {
         val legacy = releaseFiles()
         val noUpdate = legacy.map {
             val edition = Edition.FULL_NO_AUTO_UPDATE
@@ -79,7 +79,7 @@ class ReleasePublishingTest {
         val manifest = VerifiedManifest(java.nio.file.Path.of("build-manifest.json"), 500, "c".repeat(64))
         val api = FakeApi()
         publishVerifiedRelease(api, "v3.3.0", "3.3.0", legacy + noUpdate + standard + manifest)
-        assertEquals(7, api.uploads)
+        assertEquals(10, api.uploads)
         assertEquals(1, api.publications)
         val incomplete = FakeApi()
         assertThrows(IllegalArgumentException::class.java) {

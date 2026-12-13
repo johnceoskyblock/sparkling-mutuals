@@ -8,6 +8,16 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class HideyhoSpotterTest {
+    @Test fun `verified waypoint labels include the indoor or outdoor prefix`() {
+        val spots = HideyhoHiding.SPOTS
+        assertEquals(20, spots.size)
+        assertEquals("Outside, Graveyard", HideyhoHiding.location(spots[2]))
+        assertEquals("Inside, Attic", HideyhoHiding.location(spots[7]))
+        assertEquals("Inside, Attic", HideyhoHiding.location(spots[19]))
+        assertEquals("Inside, Top Back", HideyhoHiding.location(spots[15]))
+        assertEquals("Outside", HideyhoHiding.location(HideyhoHiding.Spot(100, 70, 100)))
+    }
+
     @Test fun `initial found greeting does not suppress the second hiding location`() {
         val watch=HideyhoLocationWatch()
         val before=HideyhoHiding.Spot(-4,68,-64)
@@ -52,7 +62,7 @@ class HideyhoSpotterTest {
         assertFalse(HideyhoHiding.found("[MOB] Hideyho: Let's play again!"))
     }
     @Test fun `the verdict uses the mod's theme colours`() {
-        fun colours(c: Component) = c.toFlatList().map { it.style.color?.value }
+        fun colours(c: Component) = (listOf(c) + c.siblings).map { it.style.color?.value }
         val inside = LocalChat.hideyho(inside = true)
         val outside = LocalChat.hideyho(inside = false)
         assertEquals("Hideyho inside!", inside.string)
@@ -61,6 +71,6 @@ class HideyhoSpotterTest {
         assertEquals(listOf(SafariTheme.CHAT_TEXT, SafariTheme.CHAT_TEXT), colours(outside))
         val line = LocalChat.component(inside)
         assertEquals("[SM] Hideyho inside!", line.string)
-        assertEquals(SafariTheme.CHAT_ACCENT, line.toFlatList().first().style.color?.value)
+        assertEquals(SafariTheme.CHAT_ACCENT, line.siblings.first().style.color?.value)
     }
 }

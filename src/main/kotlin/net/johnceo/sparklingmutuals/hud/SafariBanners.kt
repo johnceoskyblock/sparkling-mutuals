@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component
 
 object SafariBanners {
     private var activeBanner: ActiveBanner? = null
+    private var pinnedHideyho: Pair<SafariRun, ActiveBanner>? = null
     private var run: SafariRun?=null
     private val fired=mutableSetOf<String>()
     private val cooldown=mutableMapOf<String,Long>()
@@ -31,7 +32,7 @@ object SafariBanners {
     private fun now()=System.nanoTime()/1_000_000
     private fun sync() {
         val current=SafariTracking.ledger.current
-        if(current!==run) { run=current;fired.clear();cooldown.clear();chamberTarget=null;previousBiome=null;feeder=0;heldFood=0 }
+        if(current!==run) { pinnedHideyho=null;run=current;fired.clear();cooldown.clear();chamberTarget=null;previousBiome=null;feeder=0;heldFood=0 }
     }
     fun fire(kind: BannerKind,biome: SafariBiome?=null,critter: String?=null,text: String?=null,preview: Boolean=false,location: String?=null,
         visible: () -> Boolean = { true }, onStart: () -> Unit = {}) {
@@ -52,15 +53,22 @@ object SafariBanners {
         val notice = BannerNotice(kind,formatted,color,(option.duration*1000).toLong(),option.sound,
             if(option.playback==1) 0f else option.volume/100f,option.pitch,option.playback==2)
         val requestRun = SafariTracking.ledger.current
+        val hideyho = !preview && kind == BannerKind.HIDEYHO_LOCATION
         val contest = kind.name.startsWith("CONTEST_") || kind == BannerKind.TICKET
         SafariAlertSequence.queue.submit(this, notice.duration, kind to formatted,
             valid = { Minecraft.getInstance().player != null && (preview ||
                 visible() && BannerConfig.enabled && BannerConfig.options.getValue(kind).enabled &&
                 (contest || SafariTracking.ledger.current === requestRun) &&
-                (kind != BannerKind.HIDEYHO_LOCATION || SafariAssist.inSafari && SafariAssist.biome==SafariBiome.HAUNTED && SafariFullClear.mode != SafariMode.SPARKLING)) },
+                (!hideyho || SafariAssist.inSafari && SafariAssist.biome==SafariBiome.HAUNTED && SafariFullClear.mode != SafariMode.SPARKLING &&
+                    requestRun?.let { it.endedAt == null && it.captureProgress("Hideyho") == 0 } == true)) },
             finish = { activeBanner = null }) {
             onStart()
-            if (!notice.soundOnly) activeBanner = ActiveBanner(notice, now())
+            if (!notice.soundOnly) {
+                val active = ActiveBanner(notice, now())
+                activeBanner = active
+                if (hideyho && requestRun != null && BannerConfig.keepHideyhoUntilCollected)
+                    pinnedHideyho = requestRun to active
+            }
             AlertSounds.play(Minecraft.getInstance(), notice.sound, notice.volume, notice.pitch)
         }
     }
@@ -69,8 +77,11 @@ object SafariBanners {
         if (BannerConfig.options.getValue(kind).playback != 2) client.smSetScreen(null)
         fire(kind,kind.encounterBiome ?: SafariBiome.CAVERN,"Bluebird",preview=true)
     }
-    fun clear(kind: BannerKind)=SafariAlertSequence.queue.clear(this) { (it as? Pair<*, *>)?.first == kind }
-    fun silence() { SafariAlertSequence.queue.clear(this);AlertSounds.clearTransientAlerts() }
+    fun clear(kind: BannerKind) {
+        if (kind == BannerKind.HIDEYHO_LOCATION) pinnedHideyho = null
+        SafariAlertSequence.queue.clear(this) { (it as? Pair<*, *>)?.first == kind }
+    }
+    fun silence() { pinnedHideyho=null;SafariAlertSequence.queue.clear(this);AlertSounds.clearTransientAlerts() }
     private fun once(key: String,kind: BannerKind,biome: SafariBiome?=null) { if(fired.add(key)) fire(kind,biome) }
     private fun encounter(kind: BannerKind,biome: SafariBiome,key: String=kind.name) {
         if(BannerConfig.localEncounters && SafariAssist.biome!=biome) return
@@ -118,7 +129,7 @@ object SafariBanners {
             due.minOrNull()?.let { minute -> fire(when(minute) { 5 -> BannerKind.CONTEST_FIVE;3 -> BannerKind.CONTEST_THREE;else -> BannerKind.CONTEST_ONE }) }
         }
     }
-    fun reset() { SafariAlertSequence.queue.clear(this);fired.clear();cooldown.clear();run=null;chamberTarget=null;previousBiome=null;feeder=0;heldFood=0;contestActive=null;contestWindow=-1;contestWarnings.clear();ticket=false;AlertSounds.onConnectionExit() }
+    fun reset() { pinnedHideyho=null;SafariAlertSequence.queue.clear(this);fired.clear();cooldown.clear();run=null;chamberTarget=null;previousBiome=null;feeder=0;heldFood=0;contestActive=null;contestWindow=-1;contestWarnings.clear();ticket=false;AlertSounds.onConnectionExit() }
     fun previewPanel(measure: (Component) -> Int = { HudFonts.font.width(it) }): HudPanel {
         val text=Component.literal("Safari Banner").withStyle { it.withBold(BannerConfig.font in setOf(1,3)).withItalic(BannerConfig.font in setOf(2,3)) }
         return HudPanel("Safari Banner",0xFFFFAA00.toInt(),emptyList(),widthOverride=measure(text)+16,heightOverride=18)
@@ -127,7 +138,15 @@ object SafariBanners {
     fun render(g: GuiGraphicsExtractor) {
         val client=Minecraft.getInstance()
         if(client.player==null || client.options.smHideGui || client.smScreen is ContestGui) return
-        val active=activeBanner ?: return
+        val pinned = pinnedHideyho?.let { (visit, banner) ->
+            val option = BannerConfig.options.getValue(BannerKind.HIDEYHO_LOCATION)
+            if (BannerConfig.keepHideyhoUntilCollected && BannerConfig.enabled && option.enabled &&
+                option.playback != 2 && SafariAssist.inSafari && SafariFullClear.mode != SafariMode.SPARKLING &&
+                SafariTracking.ledger.current === visit && visit.endedAt == null && visit.captureProgress("Hideyho") == 0) banner
+            else { pinnedHideyho = null; null }
+        }
+        val active=activeBanner ?: pinned ?: return
+        val persists = active === pinned
         val preview=previewPanel();val window=client.window;val width=window.guiScaledWidth;val height=window.guiScaledHeight
         val anchor=preview.bounds(SafariHud.BANNER,width,height)
         val base=SafariHud.BANNER.layout.renderScale(width,height,preview.width(HudFonts.font::width),preview.height)
@@ -140,7 +159,7 @@ object SafariBanners {
         val area=SafariHud.BANNER.layout.renderBounds(width,height,frameWidth,frameHeight)
         val x=area.x.toFloat()
         val y=area.y.toFloat()
-        draw(g,active.notice.text,active.notice.color,active.alpha(now()),active.remaining(now()),x,y,scale,maxWidth)
+        draw(g,active.notice.text,active.notice.color,if (persists) 1f else active.alpha(now()),if (persists) 0f else active.remaining(now()),x,y,scale,maxWidth)
     }
     private fun draw(g: GuiGraphicsExtractor,title: String,color: Int,opacity: Float,remaining: Float,x: Float,y: Float,scale: Float,maxWidth: Int) {
         val font=HudFonts.font

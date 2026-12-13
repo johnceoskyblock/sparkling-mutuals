@@ -14,8 +14,9 @@ import java.util.zip.ZipOutputStream
 class DistributionVerifierTest {
     @TempDir lateinit var dir: Path
     private val targets = listOf(
-        TargetSpec("26.2", "0.161.0+26.2", "1.0.4+26.2"),
-        TargetSpec("26.3", "0.163.0+26.3", "1.0.5+26.3"))
+        TargetSpec("26.2", "0.161.0+26.2", "1.0.4+26.2", "0.19.5"),
+        TargetSpec("26.3", "0.163.0+26.3", "1.0.5+26.3", "0.19.5"),
+        TargetSpec("26.4", "0.169.3+26.4", "1.0.6+26.4", "0.20.1"))
     private fun zip(entries: Map<String, ByteArray>): ByteArray = ByteArrayOutputStream().use { bytes ->
         ZipOutputStream(bytes).use { z -> entries.forEach { (name, data) ->
             z.putNextEntry(ZipEntry(name)); z.write(data); z.closeEntry()
@@ -42,24 +43,24 @@ class DistributionVerifierTest {
             "custom" to mapOf("sparkling-mutuals:edition" to edition.id),
             "entrypoints" to mapOf("main" to listOf(mapOf("value" to "net.johnceo.sparklingmutuals.SparklingMutuals", "adapter" to "kotlin"))),
             "mixins" to listOf("sparkling-mutuals.mixins.json"), "jars" to listOf(mapOf("file" to hmName)),
-            "depends" to mapOf("minecraft" to target.minecraft, "java" to ">=25", "fabricloader" to ">=0.19.5",
+            "depends" to mapOf("minecraft" to target.minecraft, "java" to ">=25", "fabricloader" to ">=${target.loader}",
                 "fabric-api" to "*", "fabric-language-kotlin" to "*"))
         if (edition == Edition.STANDARD) entries["net/johnceo/sparklingmutuals/safari/visibility/LocalVisibility.class"] = byteArrayOf(1)
         change(metadata, entries)
         entries["fabric.mod.json"] = JsonOutput.toJson(metadata).toByteArray()
         return dir.resolve(edition.jarName("3.3.0", target.minecraft)).also { Files.write(it, zip(entries)) }
     }
-    @Test fun verifySixJarsAndPreparePublicManifestForAllEditions() {
+    @Test fun verifyNineJarsAndPreparePublicManifestForAllEditions() {
         val editions = Edition.entries.toSet()
         val matrix = verifyDistribution(editions.flatMap { edition -> targets.map { jar(it, edition) } },
             targets, "3.3.0", editions)
-        assertEquals(6, matrix.size)
+        assertEquals(9, matrix.size)
         val publicEditions = editions
         val output = dir.resolve("public")
         val publicJars = collectDistribution(matrix.filter { it.edition in publicEditions }.map { it.path },
             targets, "3.3.0", output, publicEditions)
         val manifest = output.resolve("build-manifest.json")
-        assertEquals(6, publicJars.size)
+        assertEquals(9, publicJars.size)
         assertTrue(Files.readString(manifest).contains("standard"))
         assertTrue(verifyPublicManifest(manifest, "3.3.0", publicJars).size > 0)
         Files.writeString(manifest, "{}")
@@ -87,11 +88,11 @@ class DistributionVerifierTest {
             }
         }
     }
-    @Test fun completeDistributionHasExactlyTwoVerifiedTargets() {
+    @Test fun completeDistributionHasExactlyThreeVerifiedTargets() {
         val files = targets.map { jar(it) }
         val result = verifyDistribution(files, targets, "3.3.0")
-        assertEquals(setOf("26.2", "26.3"), result.map { it.minecraft }.toSet())
-        assertEquals(2, result.size)
+        assertEquals(setOf("26.2", "26.3", "26.4"), result.map { it.minecraft }.toSet())
+        assertEquals(3, result.size)
         result.forEach { verified ->
             assertEquals("3.3.0", verified.modVersion); assertTrue(verified.size > 0)
             assertEquals(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(verified.path)).joinToString("") { "%02x".format(it) }, verified.sha256)
@@ -147,7 +148,7 @@ class DistributionVerifierTest {
         assertEquals("keep until a complete replacement is verified", Files.readString(destination.resolve("previous.jar")))
         collectDistribution(files, targets, "3.3.0", destination)
         assertFalse(Files.exists(destination.resolve("previous.jar")))
-        assertEquals(2, Files.list(destination).use { s -> s.filter { it.fileName.toString().endsWith(".jar") }.count() })
+        assertEquals(3L, Files.list(destination).use { s -> s.filter { it.fileName.toString().endsWith(".jar") }.count() })
         assertTrue(Files.exists(destination.resolve("build-manifest.json")))
     }
     @Test fun nativeSettingsMustNotBundleTheOldSettingsLibrary() {

@@ -58,11 +58,19 @@ internal class UpdateDetailsScreen(private val parent: Screen, private val highl
     }
     override fun tick() { if (highlights == null) ModUpdates.check() }
     override fun isPauseScreen()=false
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor,mx: Int,my: Int,delta: Float) {
+    //? }
         g.fill(0,0,width,height,SettingsPalette.background or 0xFF000000.toInt())
         highlightsPage?.let { page ->
             drawHighlights(g, page)
+            //? if >=26.4 {
+            /*super.extractRenderState(g)
+            *///? } else {
             super.extractRenderState(g,mx,my,delta)
+            //? }
             return
         }
         g.fill(left,12,right,height-44,SettingsPalette.surface or 0xFF000000.toInt())
@@ -96,7 +104,11 @@ internal class UpdateDetailsScreen(private val parent: Screen, private val highl
             }
         }
         updateScroll(rows.sumOf { it.height })
+        //? if >=26.4 {
+        /*if (notesBottom <= notesTop) { super.extractRenderState(g); return }
+        *///? } else {
         if (notesBottom <= notesTop) { super.extractRenderState(g,mx,my,delta); return }
+        //? }
         g.enableScissor(x,notesTop,right-14,notesBottom)
         y=notesTop-offset
         rows.forEach { row ->
@@ -109,7 +121,11 @@ internal class UpdateDetailsScreen(private val parent: Screen, private val highl
         }
         g.disableScissor()
         drawScrollbar(g)
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g,mx,my,delta)
+        //? }
     }
 
     private fun makeHighlightsPage(update: ReleaseHighlights.Update): HighlightsPage {

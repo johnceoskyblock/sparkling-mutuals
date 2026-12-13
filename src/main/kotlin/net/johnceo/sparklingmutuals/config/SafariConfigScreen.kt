@@ -143,7 +143,11 @@ class SafariConfigScreen(private val settings: SafariSettings = SafariSettings()
     private fun closeModal() {
         editor?.let(::removeWidget);multilineEditor?.let(::removeWidget)
         editor=null;multilineEditor=null;modal=null;choices=null;choose=null;validation=""
+        //? if >=26.4 {
+        /*search.active=true;search.setVisible(true);setFocused(search);slider=null;colorDrag=null
+        *///? } else {
         search.active=true;search.visible=true;setFocused(search);slider=null;colorDrag=null
+        //? }
     }
     private fun hit(r: Rect,action: ()->Unit) {
         val clipped=if(contentDrawing) Rect(r.x,maxOf(top,r.y),r.w,(minOf(bottom,r.y+r.h)-maxOf(top,r.y)).coerceAtLeast(0)) else r
@@ -171,7 +175,12 @@ class SafariConfigScreen(private val settings: SafariSettings = SafariSettings()
         lines.forEachIndexed { i,line -> g.text(font,line,r.x+8,r.y+(r.h-lines.size*10)/2+i*10,SettingsPalette.text,false) }
         hit(r,action)
     }
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mx = g.mouseX(); val my = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor,mx: Int,my: Int,delta: Float) {
+    //? }
         val blocked=modal!=null || choices!=null
         val px=if(blocked) Int.MIN_VALUE else mx;val py=if(blocked) Int.MIN_VALUE else my
         hits.clear();g.fill(0,0,width,height,SettingsPalette.background)
@@ -320,7 +329,11 @@ class SafariConfigScreen(private val settings: SafariSettings = SafariSettings()
         if (autosaveX + font.width("Changes save automatically") <= right)
             text(g,"Changes save automatically",autosaveX,height-20,SettingsPalette.muted)
         if(blocked) { hits.clear();drawModal(g,mx,my) }
+        //? if >=26.4 {
+        /*search.setVisible(!blocked);search.active=!blocked;super.extractRenderState(g)
+        *///? } else {
         search.visible=!blocked;search.active=!blocked;super.extractRenderState(g,mx,my,delta)
+        //? }
     }
     private data class Card(val row: SettingsCatalog.Row,val x: Int,val width: Int,val height: Int,
         val title: List<FormattedCharSequence>,val description: List<FormattedCharSequence>,val control: Rect?,val textTop: Int=12)

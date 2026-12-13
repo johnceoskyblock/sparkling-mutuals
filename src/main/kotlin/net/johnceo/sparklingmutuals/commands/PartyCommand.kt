@@ -24,7 +24,7 @@ data class PartyChat(val sender: String, val body: String) {
     }
 }
 
-enum class PartyCommandKind { MUTUALS, MISSING, TICKETS, CAPTURES, SPARKLING, SPARKLING_CRITTER, DYE, PROFIT, RATES, DOOM_CHECKS, WUMPA_CHECKS, GEMZIE_CHECKS, HELP, PB_DOOM, PB_WUMPA, PB_FOREST, PB_HAUNTED, PB_ICY, PB_CAVERN, MISSING_RUN, SINCE_SPARKLING, SINCE_UNIQUE, SINCE_DYE }
+enum class PartyCommandKind { MUTUALS, MISSING, TICKETS, CAPTURES, WEIGHT, SPARKLING, SPARKLING_CRITTER, DYE, PROFIT, RATES, DOOM_CHECKS, WUMPA_CHECKS, GEMZIE_CHECKS, HELP, PB_DOOM, PB_WUMPA, PB_FOREST, PB_HAUNTED, PB_ICY, PB_CAVERN, MISSING_RUN, SINCE_SPARKLING, SINCE_UNIQUE, SINCE_DYE }
 
 data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val duo: Boolean = false, val trackedPlayer: Boolean = false,
     val biome: SafariBiome? = null, val sinceCritter: String? = null, val profitPeriod: SafariProfitPeriod = SafariProfitPeriod.SESSION,
@@ -42,7 +42,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
     }
     internal fun encounterResult() = encounter?.let { "$ign has checked ${SafariEncounterHistory.count(it)} ${it.label}s!" }
     internal fun sparklingCritterResult() = SafariSparklingReply.critterCount(ign, requireNotNull(sparklingCritter))
-    val requiresApiKey get() = kind in listOf(PartyCommandKind.MUTUALS, PartyCommandKind.MISSING, PartyCommandKind.TICKETS, PartyCommandKind.CAPTURES, PartyCommandKind.SPARKLING)
+    val requiresApiKey get() = kind in listOf(PartyCommandKind.MUTUALS, PartyCommandKind.MISSING, PartyCommandKind.TICKETS, PartyCommandKind.CAPTURES, PartyCommandKind.WEIGHT, PartyCommandKind.SPARKLING)
     val pbName get() = when (kind) {
         PartyCommandKind.PB_DOOM -> "Doomspiral"
         PartyCommandKind.PB_WUMPA -> "Wumpa"
@@ -67,6 +67,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         PartyCommandKind.MUTUALS -> "Mutual Timesave Shiny Critters: "
         PartyCommandKind.MISSING -> "Missing Timesave Shinies for $ign: "
         PartyCommandKind.TICKETS -> "Safari Tickets for $ign: "
+        PartyCommandKind.WEIGHT -> "Safari Weight for $ign: "
         PartyCommandKind.CAPTURES -> "Safari Captures for $ign: "
         PartyCommandKind.SPARKLING, PartyCommandKind.SPARKLING_CRITTER -> "$ign: "
         PartyCommandKind.DYE -> "$ign: Emerald Dyes: "
@@ -107,6 +108,8 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
                 "^${Regex.escape(ign)}: Basic \\(\\d+\\), Economy \\(\\d+\\), Premium \\(\\d+\\), First-Class \\(\\d+\\)(?:, Total \\(\\d+\\))?$",
                 RegexOption.IGNORE_CASE
             ).matches(body)
+            PartyCommandKind.WEIGHT -> body.startsWith(failurePrefix, true) &&
+                body.substring(failurePrefix.length).let { it == "Unavailable" || it.replace(",", "").toDoubleOrNull()?.isFinite() == true }
             PartyCommandKind.CAPTURES -> SafariCaptureReply.matches(ign, body)
             PartyCommandKind.SPARKLING -> SafariSparklingReply.matchesCaptures(ign, body)
             PartyCommandKind.SPARKLING_CRITTER -> SafariSparklingReply.matchesCritterCount(ign, sparklingCritter.orEmpty(), body)
@@ -128,6 +131,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         PartyCommandKind.MUTUALS -> "!mutuals"
         PartyCommandKind.MISSING -> "!missing $ign"
         PartyCommandKind.TICKETS -> "!tickets $ign"
+        PartyCommandKind.WEIGHT -> "!weight $ign"
         PartyCommandKind.CAPTURES -> "!captures $ign"
         PartyCommandKind.SPARKLING -> if (namedCritter(ign) != null) "!sparkling player $ign" else "!sparkling $ign"
         PartyCommandKind.SPARKLING_CRITTER -> "!sparkling $sparklingCritter"
@@ -163,7 +167,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
         private val names = (SafariRoster.all.map { Regex.escape(it.name) } + "All Birds").joinToString("|")
         private val helpReply = Regex("""\[SM\] Commands(?: \[[1-9][0-9]*/[1-9][0-9]*\])?: .+""")
         private val lookupResult = Regex("^(?:None|None\\. :skull:|All\\. :skull:|(?:$names)(?:, (?:$names))*)$", RegexOption.IGNORE_CASE)
-        internal const val LOOKUP_NAMES = "missing|tickets?|captures?|sparklings?"
+        internal const val LOOKUP_NAMES = "missing|tickets?|captures?|weight|sparklings?"
         internal const val PB_BOSSES = "doom(?:spiral)?|wumpa"
         internal const val PB_TARGETS = "$PB_BOSSES|forest|haunted|icy|cavern"
         private val pbLookup = Regex("""^!pbs? ($PB_TARGETS)(?: (?:(solo|duo|party) best|([A-Za-z0-9_]{1,16})(?: (solo|duo|party))?))?$""", RegexOption.IGNORE_CASE)
@@ -257,6 +261,7 @@ data class PartyCommand(val kind: PartyCommandKind, val ign: String = "", val du
                         val match = lookup.matchEntire(body) ?: return null
                         val kind = when (match.groupValues[1].lowercase()) {
                             "missing" -> PartyCommandKind.MISSING
+                            "weight" -> PartyCommandKind.WEIGHT
                             "capture", "captures" -> PartyCommandKind.CAPTURES
                             "sparkling", "sparklings" -> PartyCommandKind.SPARKLING
                             else -> PartyCommandKind.TICKETS

@@ -49,7 +49,11 @@ object CritterNames {
     fun formatted(text: FormattedText): FormattedText {
         if(text is NamedText || !active) return text
         val raw = StringBuilder();val styles = mutableListOf<Style>()
+        //? if >=26.4 {
+        /*text.visitUnbounded(FormattedText.StyledContentConsumer<Unit> { style,part ->
+        *///? } else {
         text.visit(FormattedText.StyledContentConsumer<Unit> { style,part ->
+        //? }
             raw.append(part);repeat(part.length) {styles.add(style)};Optional.empty()
         },Style.EMPTY)
         return styled(raw.toString(),styles) ?: text

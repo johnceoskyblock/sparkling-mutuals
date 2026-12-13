@@ -91,7 +91,11 @@ object TicketRewardReminder {
                 }
             }
         }
+        //? if >=26.4 {
+        /*HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, SparklingMutuals.id("ticket_rewards")) { graphics -> render(graphics) }
+        *///? } else {
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, SparklingMutuals.id("ticket_rewards")) { graphics, _ -> render(graphics) }
+        //? }
     }
 
     private fun context(client: Minecraft) = client.player != null && client.connection != null &&

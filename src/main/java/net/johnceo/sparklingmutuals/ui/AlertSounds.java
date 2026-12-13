@@ -240,7 +240,11 @@ public final class AlertSounds {
 	private static final List<SoundInstance> ACTIVE_BANNER_SOUNDS = new ArrayList<>();
 
 	private static void playBannerNote(Minecraft client, SoundEvent sound, float volume, float pitch) {
+		//? if >=26.4 {
+		/*SoundInstance instance = SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), pitch, volume);
+		*///? } else {
 		SoundInstance instance = SimpleSoundInstance.forUI(sound, pitch, volume);
+		//? }
 		ACTIVE_BANNER_SOUNDS.add(instance);
 		boolean previous = PLAYING_ALERT.get();
 		PLAYING_ALERT.set(true);
@@ -1013,7 +1017,11 @@ public final class AlertSounds {
 			case 41 -> SoundEvents.ITEM_PICKUP;
 			case 42 -> SoundEvents.LIGHTNING_BOLT_THUNDER;
 			case 43 -> SoundEvents.PORTAL_TRAVEL;
-			default -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
+			//? if >=26.4 {
+		/*default -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value();
+		*///? } else {
+		default -> SoundEvents.UI_TOAST_CHALLENGE_COMPLETE;
+		//? }
 		};
 	}
 }

@@ -21,8 +21,15 @@ private const val BOX_TOOLTIP_TARGET="Lnet/minecraft/client/gui/GuiGraphicsExtra
 @Mixin(GuiGraphicsExtractor::class)
 class HuntingBoxNamesMixin {
     // Only the rendered tooltip copy changes, after item tooltip callbacks and item parsing.
+    //? if >=26.4 {
+    /*@ModifyArg(method=[
+        "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V",
+        "setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;II)V"],
+        at=[At(value="INVOKE",target="Lnet/minecraft/client/gui/GuiGraphicsExtractor;createTooltipComponents(Ljava/util/List;Ljava/util/Optional;)Ljava/util/List;")],index=0)
+    *///? } else {
     @ModifyArg(method=["setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V"],
         at=[At(value="INVOKE",target=BOX_TOOLTIP_TARGET)],index=1)
+    //? }
     private fun names(lines: List<Component>): List<Component> {
         val client=Minecraft.getInstance()
         val screen=client.smScreen as? AbstractContainerScreen<*> ?: return lines

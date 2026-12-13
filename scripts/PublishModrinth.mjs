@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 const api = 'https://api.modrinth.com/v3';
 const repository = 'johnceoskyblock/sparkling-mutuals';
 const slug = 'sparklingmutuals';
-const minecraftTargets = ['26.2', '26.3'];
+const minecraftTargets = ['26.2', '26.3', '26.4'];
 const dependencies = ['P7dR8mSH', 'Ha28R6CL'].map(project_id => ({ project_id, dependency_type: 'required' }));
 
 const hash = (algorithm, contents) => createHash(algorithm).update(contents).digest('hex');
@@ -21,7 +21,7 @@ export async function standardFiles(directory, tag) {
   }
   const targets = new Set(manifest.files.map(file => file.minecraft));
   if (targets.size !== minecraftTargets.length || !minecraftTargets.every(target => targets.has(target))) {
-    throw new Error('The verified manifest must target Minecraft 26.2 and 26.3.');
+    throw new Error('The verified manifest must target Minecraft 26.2, 26.3 and 26.4.');
   }
   const standard = manifest.files.filter(file => file.edition === 'standard');
   if (targets.size === 0 || standard.length !== targets.size || new Set(standard.map(file => file.minecraft)).size !== targets.size) {

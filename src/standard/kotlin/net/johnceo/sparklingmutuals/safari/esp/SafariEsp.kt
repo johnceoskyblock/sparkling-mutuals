@@ -12,7 +12,11 @@ import net.johnceo.sparklingmutuals.compat.*
 import com.mojang.authlib.GameProfile
 import java.util.UUID
 import net.johnceo.sparklingmutuals.safari.visibility.LocalVisibility
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.fabricmc.fabric.api.event.player.UseBlockCallback
 import net.fabricmc.fabric.api.event.player.UseItemCallback
 import net.fabricmc.fabric.api.event.player.UseEntityCallback

@@ -88,6 +88,7 @@ internal class PartySyncTransport(
     private var context: Context?=null
     @Volatile var ready=false; private set
     var hotspotCapability=false; private set
+    var hotspotAnnouncerCapability=false; private set
     var hotspotPreferencesCapability=false; private set
     var cachedHotspotPreference: List<SafariBiome>?=null; private set
     var biomeCapability=false; private set
@@ -243,6 +244,7 @@ internal class PartySyncTransport(
                     renewAt=openedAt+485_000
                     mapping=map; welcomed=true; ready=!runCapability; failures=0
                     hotspotCapability="hotspots-v1" in features; biomeCapability="biome-reports-v1" in features
+                    hotspotAnnouncerCapability=hotspotCapability && PartySyncProtocol.HOTSPOT_ANNOUNCER in features
                     hotspotPreferencesCapability=hotspotCapability && PartySyncProtocol.HOTSPOT_PREFERENCES in features
                     cachedHotspotPreference=if(hotspotPreferencesCapability) PartySyncProtocol.hotspotPreference(root.get("hotspotPreference")) else null
                     critterCapability="critter-completion-v1" in features
@@ -466,7 +468,7 @@ internal class PartySyncTransport(
             PartySyncProtocol.envelope(leaveSequence,"H",if(runCapability)
                 visit.operation(leavePayload) else leavePayload) else null
         generation++; ready=false; welcomed=false; connecting=false; hotspotCapability=false; biomeCapability=false; critterCapability=false; runCapability=false; roomSparklings=false; socket=null
-        hotspotPreferencesCapability=false; cachedHotspotPreference=null
+        hotspotAnnouncerCapability=false; hotspotPreferencesCapability=false; cachedHotspotPreference=null
         visit.disconnected(); replay.clear(); clearEfficient()
         incoming.clear(); mapping=emptyMap(); sent.clear(); context=null
         if(old!=null) pending.handle { _,_ -> null }.thenCompose {

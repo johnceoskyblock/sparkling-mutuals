@@ -6,7 +6,11 @@
 package net.johnceo.sparklingmutuals.misc.phantomleaf
 
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.johnceo.sparklingmutuals.LocalChat
 import net.johnceo.sparklingmutuals.compat.*

@@ -6,6 +6,7 @@ import net.johnceo.sparklingmutuals.safari.SafariBiome
 
 /** SafariUtils aggregate v2/v3 and hotspots-v1. */
 internal object PartySyncProtocol {
+    const val HOTSPOT_ANNOUNCER = "hotspot-announcer-v1"
     const val HOTSPOT_PREFERENCES = "hotspot-preferences-v1"
     const val AGGREGATE_VERSION = 3
     const val AGGREGATE_SIZE = 39
@@ -100,7 +101,7 @@ internal class PartySyncState(val self: String, roster: Set<String>) {
     fun transitionAuthority(next: String, generation: String): Boolean {
         if(next==provider)return providerGeneration==generation
         if(provider!="primary" || next!="backup" || generation.isBlank())return false
-        provider=next;providerGeneration=generation;serverRun=null;revision=-1;notifications=emptyList()
+        provider=next;providerGeneration=generation;serverRun=null;revision=-1;notifications=emptyList();announcer=null
         invalidateInventory()
         return true
     }
@@ -159,6 +160,10 @@ internal class PartySyncState(val self: String, roster: Set<String>) {
     data class Notification(val id: String,val player: String,val biome: SafariBiome)
     var notifications = emptyList<Notification>(); private set
     var leader: String? = null; private set
+    private var announcer: String? = null
+
+    internal fun canAnnounce(negotiated: Boolean, localIsLeader: Boolean): Boolean =
+        if (negotiated) announcer == self else localIsLeader && leader == self
     /** Protocol 2 guarantees server ordering across replaced sender sockets, whose counters may restart. */
     fun receiveOrdered(sender: String, kind: String, payload: String, inventoryFresh: Boolean): Boolean =
         receive(sender,(received[sender]?.maxOrNull() ?: 0)+1,kind,payload,inventoryFresh)
@@ -232,10 +237,10 @@ internal class PartySyncState(val self: String, roster: Set<String>) {
     }
     /** Only the transport's accepted same-visit expansion may replace authoritative run identity. */
     fun expandedRun(run: String) {
-        serverRun=run; revision=-1; notifications=emptyList(); acknowledgedReports.clear()
+        serverRun=run; revision=-1; notifications=emptyList(); announcer=null; acknowledgedReports.clear()
     }
     val acknowledgedReports = mutableMapOf<String,SafariBiome>()
-    fun hotspots(payload: JsonObject): Boolean = runCatching {
+    fun hotspots(payload: JsonObject, negotiatedAnnouncer: Boolean = false): Boolean = runCatching {
         if(PartySyncProtocol.integer(payload.get("version"),1,1)==null) return false
         val run=PartySyncProtocol.text(payload.get("run"),128)?.takeIf { it.isNotBlank() } ?: return false
         val rev=PartySyncProtocol.integer(payload.get("revision")) ?: return false
@@ -249,6 +254,10 @@ internal class PartySyncState(val self: String, roster: Set<String>) {
         val fair=payload.get("fairness")?.takeIf { it.isJsonObject }?.asJsonObject ?: return false
         if(fair.entrySet().any { it.key !in roster || PartySyncProtocol.integer(it.value,0,1_000_000)==null }) return false
         val nextLeader=payload.get("leader").let { if(it==null || it.isJsonNull) null else PartySyncProtocol.text(it)?.takeIf { id -> id in roster } ?: return false }
+        val announcerField = payload.get("announcer")
+        val nextAnnouncer = if (negotiatedAnnouncer && announcerField?.isJsonNull == false)
+            PartySyncProtocol.text(announcerField)?.takeIf { it in roster } ?: return false
+        else null
         val notices=payload.get("notifications")?.takeIf { it.isJsonArray && it.asJsonArray.size()<=4 }?.asJsonArray ?: return false
         val pending=notices.map { element ->
             val n=element.takeIf { it.isJsonObject }?.asJsonObject ?: return false
@@ -273,10 +282,10 @@ internal class PartySyncState(val self: String, roster: Set<String>) {
             val counts=fair.entrySet().associate { it.key to it.value.asInt }
             val reportsChanged=acceptedReports?.any { (id,biome) -> acknowledgedReports[id]!=biome }==true
             if(next!=locks || counts!=hotspotWins || nextLeader!=leader || hasConflict!=conflict ||
-                pending==notifications && !reportsChanged) return false
+                pending==notifications && nextAnnouncer==announcer && !reportsChanged) return false
         }
         if(!importLocks(next)) return false
-        serverRun=run; revision=rev; authority=true; conflict=conflict || hasConflict; leader=nextLeader
+        serverRun=run; revision=rev; authority=true; conflict=conflict || hasConflict; leader=nextLeader; announcer=nextAnnouncer
         if(provider=="primary")primaryFairness=JsonObject().apply {
             addProperty("run",run);addProperty("revision",rev);add("counts",fair.deepCopy())
         }

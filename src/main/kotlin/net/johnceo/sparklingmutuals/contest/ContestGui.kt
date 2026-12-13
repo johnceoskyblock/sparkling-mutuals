@@ -97,7 +97,12 @@ class ContestGui(private val parent: Screen? = null) : Screen(Component.literal(
     private fun snapLabel()="Snap: "+if(ConfigManager.hudSnapping) "On" else "Off"
     private fun bounds(preview: Preview) = preview.layout.renderBounds(width, height, preview.width, preview.height)
     private fun hovered(x: Double, y: Double) = previews.asReversed().firstOrNull { bounds(it).contains(x, y) }
+    //? if >=26.4 {
+    /*override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX(); val mouseY = graphics.mouseY(); val delta = graphics.partialTicks()
+    *///? } else {
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //? }
         graphics.fill(0, 0, width, height, (0x88000000.toInt() or SafariTheme.BACKGROUND))
         val hover = hovered(mouseX.toDouble(), mouseY.toDouble())
         if(hover!=null) selected=hover
@@ -124,7 +129,11 @@ class ContestGui(private val parent: Screen? = null) : Screen(Component.literal(
         }
         val instructions=font.split(Component.literal("Drag to move · Arrows to nudge · Scroll to resize · Right-click for settings · Esc to save"),(width-16).coerceAtLeast(1))
         instructions.forEachIndexed { i,line -> graphics.text(font,line,(width-font.width(line))/2,height-30-instructions.size*10+i*10,-1,true) }
+        //? if >=26.4 {
+        /*super.extractRenderState(graphics)
+        *///? } else {
         super.extractRenderState(graphics, mouseX, mouseY, delta)
+        //? }
     }
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean): Boolean {
         if (super.mouseClicked(event, doubleClick)) return true
