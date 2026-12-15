@@ -134,7 +134,7 @@ Sparkling Mutuals is distributed under [LGPL-2.1-only](LICENSE). Third-party cod
 
 ## Credits
 
-- **JohnKuudra** contributed Standard’s visible highlights and gameplay improvements. [Standard source](https://github.com/1tsethan/sparkling-mutuals/commit/b297adf)
+- **Sparkling Mutuals Founders** contributed Standard’s visible highlights and gameplay improvements. [Standard source](https://github.com/1tsethan/sparkling-mutuals/commit/b297adf)
 - **SafariUtils** by Serkosea, built on MrCloudy2’s CritterMod. Adapted settings layouts, HUD snapping and icons, Biome Objectives and contest HUDs, encounter banners, catch effects, chat filtering, and parts of waypoint, floor-drop, birdfeeder, Scrappy, and Hideyho tracking. Its shared party-sync protocol enables cross-mod coordination. [Repository](https://github.com/Serkosea/safariutils) · [Party-sync notice](licenses/SafariUtils-PartySync-NOTICE.txt)
 - **CritterMod** by MrCloudy2. Adapted the critter roster and catch quotas, the Safari area lookup, progress HUD layout, Sparkling announcement behavior, and parts of Rockmite mound and Snoozle wall tracking. [Repository](https://github.com/MrCloudy2/critterMod)
 - **ShinyHunter** provided the basis for the `/sparkling` profile card and biome capture stats, Hideyho quest button matching, and hiding Safari paintings. [Repository](https://github.com/javabetter/ShinyHunter)
