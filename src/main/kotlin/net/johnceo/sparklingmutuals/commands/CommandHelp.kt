@@ -29,6 +29,7 @@ object CommandHelp {
         add("/sparkling [IGN…|party] | /captures" to "Look up collections or view current-run captures")
         add("/safariweight [IGN]" to "Look up Safari Weight for yourself or another player")
         add("/sm partyfinder or /smpf" to "Browse and list Safari parties")
+        add("/sm fusions" to "Open the shard Fusion Planner")
         add("/ticket [IGN]" to "View Safari ticket counts for yourself or another player")
         add("/rates | /profits [ticket]" to "Estimate runs per sparkling or rank critters by coins per run")
         add("/sm <history|bests|sparklings|stats|profits|achievements>" to "Open a history tab")
