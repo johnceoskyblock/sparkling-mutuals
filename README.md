@@ -35,6 +35,7 @@ The features below are available in **Standard**, the default edition of Sparkli
 
 - Miria contest progress, Torrhus Honeyhive refill beacons, and known Snoozle wall waypoints.
 - Capsule trajectory previews and the Doomspiral Lottery.
+- Fusion Planner (`/sm fusions`) compares shard recipes, remembers scanned Hunting Box counts per profile, and guides manual shopping and fusing. Recipe data and icons from [SkyShards](https://github.com/Campionnn/SkyShards) ([MIT license](src/main/resources/SkyShards-LICENSE.txt)).
 - Hunting Box valuation and shard sale guidance for sell offers, instant selling, and salvaging.
 - Skill overflow tooltips and the Rift’s Ubik’s Cube cooldown timer.
 

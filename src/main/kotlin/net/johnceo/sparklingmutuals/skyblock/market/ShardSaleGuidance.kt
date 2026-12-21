@@ -76,7 +76,7 @@ object ShardSaleGuidance {
         }
         ClientReceiveMessageEvents.ALLOW_GAME.register { message,overlay ->
             val client=Minecraft.getInstance()
-            if(overlay || !(ConfigManager.shardSaleGuidance || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()) || !SkyblockSidebar.inSkyblock(client))true
+            if(overlay || !(HuntingBoxShardParsing.isBox(client.smScreen?.title?.string.orEmpty()) || ConfigManager.shardSaleGuidance || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()) || !SkyblockSidebar.inSkyblock(client))true
             else {
                 syncIdentity(client)
                 if(profileConfirmation.consumeAutomaticReply(message,System.currentTimeMillis())) {
@@ -95,10 +95,11 @@ object ShardSaleGuidance {
                 val plain=SafariRules.strip(message.string)
                 val now=System.currentTimeMillis()
                 if(SaleProfileEvidence.changing(plain)) {profile=null;profileConfirmation.reset(now);session.reset();total.reset();view=null;orderView=null}
-                val profileNeeded=ConfigManager.shardSaleGuidance || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()
+                val profileNeeded=HuntingBoxShardParsing.isBox(client.smScreen?.title?.string.orEmpty()) || ConfigManager.shardSaleGuidance || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()
                 if(!profileNeeded)profileConfirmation.next(false,hasVerifiedProfile(),now)
                 val confirmed=if(profileNeeded)profileConfirmation.accept(message,now)
                     else if(ConfigManager.huntingBoxValue)profileConfirmation.passiveLegacy(message,now)else null
+                FusionSession.transaction(SaleProfileEvidence.scope(account,profile),plain.trim(),now)
                 confirmed?.let {profile=it;session.reset();total.reset();view=null;orderView=null}
             }
         }
@@ -119,6 +120,22 @@ object ShardSaleGuidance {
             connection=client.connection;account=owner
         }
     }
+    fun observeFusionClick(containerId:Int,slotId:Int) {
+        if(slotId !in 14..16)return
+        val client=Minecraft.getInstance()
+        val screen=client.smScreen as? AbstractContainerScreen<*> ?: return
+        val grid=screen.menu
+        if(grid.containerId!=containerId || grid.slots.size<=slotId ||
+            FusionHighlight.step(screen.title.string,slotId)!=FusionHighlight.Step.RESULT)return
+        syncIdentity(client)
+        val scope=SaleProfileEvidence.scope(account,profile) ?: return
+        val session=FusionSession.active ?: return
+        if(!session.matchesScope(scope) || !SkyblockSidebar.inSkyblock(client))return
+        val result=grid.getSlot(slotId).item
+        if(result.get(DataComponents.LORE)?.lines().orEmpty().none { SafariRules.strip(it.string).trim()=="Click to fuse!" })return
+        fun name(i:Int)=SafariRules.strip(grid.getSlot(i).item.hoverName.string).trim().removeSuffix(" Shard")
+        session.transactions.select(name(10),name(12),name(slotId),System.currentTimeMillis())
+    }
     fun tick(client: Minecraft) {
         syncIdentity(client)
         if(!loaded)return
@@ -126,13 +143,15 @@ object ShardSaleGuidance {
         val inSkyblock=client.player!=null && client.connection!=null && SkyblockSidebar.inSkyblock(client)
         val enabled=ConfigManager.shardSaleGuidance
         if(!inSkyblock)profile=null
-        if(profileConfirmation.next((enabled || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()) && inSkyblock,hasVerifiedProfile(),now))client.connection?.let { handler -> net.johnceo.sparklingmutuals.alerts.AutomatedCommands.send(handler,"profileid") }
+        val boxOpen=HuntingBoxShardParsing.isBox(client.smScreen?.title?.string.orEmpty())
+        if(profileConfirmation.next((enabled || boxOpen || net.johnceo.sparklingmutuals.contest.TicketRewardReminder.needsProfile()) && inSkyblock,hasVerifiedProfile(),now))client.connection?.let { handler -> net.johnceo.sparklingmutuals.alerts.AutomatedCommands.send(handler,"profileid") }
         val screen=client.smScreen as? AbstractContainerScreen<*>
-        val entries=if((enabled || ConfigManager.huntingBoxValue) && inSkyblock && screen!=null)screen.menu.slots.filter {it.container !is Inventory && it.index in 0..53}.map {slot ->
+        val entries=if((boxOpen || enabled || ConfigManager.huntingBoxValue) && inSkyblock && screen!=null)screen.menu.slots.filter {it.container !is Inventory && it.index in 0..53}.map {slot ->
             val stack=slot.item
             MenuSlot(slot.index,stack.get(DataComponents.CUSTOM_DATA)?.copyTag()?.getStringOr("id","") ?: "",MarketSlotName.capture(stack.hoverName),
                 stack.get(DataComponents.LORE)?.lines().orEmpty().map {it.string})
         }else emptyList()
+        FusionSession.observe(SaleProfileEvidence.scope(account,profile),screen,entries,now,worker)
         total.tick(ConfigManager.huntingBoxValue || enabled,inSkyblock,SaleProfileEvidence.scope(account,profile),client.connection,
             screen?.title?.string.orEmpty(),entries,BazaarPrices.guidanceQuotes,now)
         val recommendations=if(enabled && inSkyblock)market.snapshot(now)else emptyMap()
@@ -193,6 +212,23 @@ object ShardSaleGuidance {
         return ShardSaleDecisions.apply(original,amount,BazaarPrices.guidanceQuotes,now)
     }
     fun draw(screen: AbstractContainerScreen<*>,graphics: GuiGraphicsExtractor,slot: Slot) {
+        val target=FusionSession.active?.highlighted
+        if(target!=null && slot.index in 10..43 && slot.container !is Inventory &&
+            !slot.item.isEmpty && menu===screen && hasVerifiedProfile()) {
+            val title=screen.title.string
+            val step=FusionHighlight.step(title,slot.index)
+            if(step!=null && SkyblockSidebar.inSkyblock(Minecraft.getInstance())) {
+                val first=if(step!=FusionHighlight.Step.START)screen.menu.getSlot(10).item.hoverName.string else ""
+                val lore=slot.item.get(DataComponents.LORE)?.lines().orEmpty().map { it.string }
+                val second=if(step!=FusionHighlight.Step.START)screen.menu.getSlot(12).item.hoverName.string else ""
+                if(FusionHighlight.matches(target,step,first,slot.item.hoverName.string,lore,second)) {
+                    graphics.fill(slot.x,slot.y,slot.x+16,slot.y+16,0x44FFCE44)
+                    graphics.outline(slot.x-1,slot.y-1,18,18,0xFFFFCD38.toInt())
+                    graphics.outline(slot.x,slot.y,16,16,0xFFFFF294.toInt())
+                }
+                return
+            }
+        }
         if(SellOfferParsing.isOrders(screen.title.string)) {
             val client=Minecraft.getInstance()
             if(ConfigManager.shardSaleGuidance && menu===screen && client.smScreen===screen && hasVerifiedProfile() &&

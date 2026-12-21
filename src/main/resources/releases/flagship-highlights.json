@@ -1,4 +1,7 @@
 {
+  "6.1.0": [
+    {"audience":"shared","title":"Fusion Planner","details":"Open Fusion Planner beside the Hunting Box or use /sm fusions. Compare recipes, plan purchases and highlight the ingredients and result in the Fusion Machine."}
+  ],
   "6.0.0": [
     {"audience":"shared","title":"Safari Weight","details":"Use /safariweight or !weight in party chat to see your score. Six achievements track Safari Weight milestones."},
     {"audience":"full","title":"Hideyho location banners","details":"See the name of Hideyho’s hiding spot. In Safari → Banner → Encounter alerts, you can keep the banner visible until capture."}
