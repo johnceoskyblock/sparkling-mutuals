@@ -126,8 +126,7 @@ object SafariFloorDrops {
     val state = FloorDropState()
     private val sourceObjectives = mapOf(
         FloorDropType.LIME to "Gemzie", FloorDropType.PURPLE to "Gemzie", FloorDropType.ORANGE to "Gemzie",
-        FloorDropType.COIN to "Gimmiegold", FloorDropType.INCENSE to "Doomspiral",
-        FloorDropType.WORM to "Parakeet", FloorDropType.BERRY to "Bluebird", FloorDropType.SEEDS to "Macaw")
+        FloorDropType.COIN to "Gimmiegold", FloorDropType.INCENSE to "Doomspiral")
     internal fun sourceHighlightEnabled(type: FloorDropType) =
         sourceObjectives[type]?.let { SafariEspConfig.styledHighlight(it) } ?: true
     private fun profitableGimmiegold() = SafariFullClear.mode == SafariMode.SPARKLING &&

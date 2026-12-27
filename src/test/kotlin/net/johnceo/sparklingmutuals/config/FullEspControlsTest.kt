@@ -60,9 +60,38 @@ class FullEspControlsTest {
   assertFalse(SafariEspConfig.uniqueRemainingChecks)
  }
 
+ @Test fun `bird and food highlights have independent controls`() {
+  val old = Properties().also { SafariEspConfig.save(it, !SafariSettings.standardEdition) }
+  val foods = mapOf(FloorDropType.BERRY to "Bluebird", FloorDropType.WORM to "Parakeet", FloorDropType.SEEDS to "Macaw")
+  try {
+   SafariEspConfig.load(Properties(), true)
+   val floor = SafariEspConfig.groups.getValue("floor")
+   floor.enabled = true
+   for ((food,bird) in foods) {
+    val drop = net.johnceo.sparklingmutuals.safari.resources.PredictedFloorDrop(
+        1, 0.0, 64.0, 20.0, net.johnceo.sparklingmutuals.safari.SafariBiome.FOREST, food)
+    SafariEspConfig.floorAlwaysOnToggles[food] = true
+    SafariEspConfig.modWideToggles[bird] = bird == "Macaw"
+    assertTrue(SafariFloorDrops.selected(drop, emptySet()), food.label)
+    SafariEspConfig.modWideToggles[bird] = true
+    SafariEspConfig.mobs.getValue(bird).enabled = false
+    assertTrue(SafariFloorDrops.selected(drop, emptySet()), food.label)
+    SafariEspConfig.mobs.getValue(bird).enabled = true
+    SafariEspConfig.glowToggles[bird] = false
+    SafariEspConfig.boxToggles[bird] = false
+    assertTrue(SafariFloorDrops.selected(drop, emptySet()), food.label)
+    floor.enabled = false
+    SafariEspConfig.glowToggles[bird] = true
+    assertFalse(SafariFloorDrops.selected(drop, emptySet()), food.label)
+    SafariEspConfig.floorAlwaysOnToggles[food] = false
+    assertTrue(SafariEspConfig.styledHighlight(bird), bird)
+    floor.enabled = true
+   }
+  } finally { SafariEspConfig.load(old, !SafariSettings.standardEdition) }
+ }
+
  @Test fun `linked markers follow the owner's glow and box choices`() {
-  val sources = mapOf(FloorDropType.WORM to "parakeet", FloorDropType.BERRY to "bluebird", FloorDropType.SEEDS to "macaw",
-      FloorDropType.INCENSE to "doomspiral", FloorDropType.COIN to "gimmiegold", FloorDropType.LIME to "gemzie",
+  val sources = mapOf(FloorDropType.INCENSE to "doomspiral", FloorDropType.COIN to "gimmiegold", FloorDropType.LIME to "gemzie",
       FloorDropType.PURPLE to "gemzie", FloorDropType.ORANGE to "gemzie")
   val old = Properties().also { SafariEspConfig.save(it, !SafariSettings.standardEdition) }
   try {
