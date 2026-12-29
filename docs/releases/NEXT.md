@@ -1,4 +1,4 @@
-## v6.1.1
+## v6.2.0
 
 ### Full & Full No Auto Update
 
