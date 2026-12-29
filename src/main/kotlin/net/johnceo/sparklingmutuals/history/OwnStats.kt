@@ -20,6 +20,13 @@ object OwnStats {
         private set
     @Volatile var runs = 0L
         private set
+    internal var safariWeight = 0.0
+        private set
+
+    internal fun observeSafariWeight(weight: Double?) {
+        if (weight != null && weight.isFinite() && weight >= 0.0) safariWeight = weight
+    }
+
     private class SavedCaptures(val accounts: MutableMap<String, CaptureSnapshot> = mutableMapOf())
     private val savedCaptures by lazy { HistoryStore.load("api-captures", SavedCaptures::class.java, ::SavedCaptures) }
     internal val captures get() = savedCaptures.accounts[ConfigManager.historyOwnerUuid]
@@ -75,15 +82,20 @@ object OwnStats {
                             HistoryStore.save("api-captures", savedCaptures)
                         }
                     }
-                    val earned = Achievements.afterApiStats()
-                    if (earned > 0) Achievements.queueLocal(LocalChat.component(
-                        "[SM] Your Hypixel profile earns §e$earned§r achievement${if (earned == 1) "" else "s"}. See /sm achievements."))
+                    observeSafariWeight(profile.safariWeight)
+                    announceApiAchievements()
                 }
             }
         }
     }
 
+    internal fun announceApiAchievements() {
+        val earned = Achievements.afterApiStats()
+        if (earned > 0) Achievements.queueLocal(LocalChat.component(
+            "[SM] Your Hypixel profile earns §e$earned§r achievement${if (earned == 1) "" else "s"}. See /sm achievements."))
+    }
+
     fun sparkling(species: String) { dex = dex + species }
 
-    fun reset() { generation++; fetching = false; identity = null; source = null; lastRequestAt = 0; dex = emptySet(); runs = 0; retry.reset() }
+    fun reset() { generation++; fetching = false; identity = null; source = null; lastRequestAt = 0; dex = emptySet(); runs = 0; safariWeight = 0.0; retry.reset() }
 }

@@ -121,7 +121,12 @@ object SparklingMutuals : ModInitializer {
         HudElementRegistry.attachElementBefore(
             VanillaHudElements.CHAT,
             id("contest_hud")
+        //? if >=26.4 {
+        /*) { graphics ->
+            val deltaTracker = Minecraft.getInstance().deltaTracker
+        *///? } else {
         ) { graphics, deltaTracker ->
+        //? }
             if (DoomspiralLottery.active) return@attachElementBefore
             ContestHud.render(graphics, deltaTracker)
             SafariAssist.render(graphics)
@@ -161,6 +166,7 @@ object SparklingMutuals : ModInitializer {
         SafariAssist.onClientTick(client)
         net.johnceo.sparklingmutuals.safari.ClearWater.tick(client)
         SafariTracking.onClientTick(client)
+        net.johnceo.sparklingmutuals.safari.automation.GazerAutoLeave.tick(client)
         net.johnceo.sparklingmutuals.skyblock.UbiksCubeTimer.tick(client)
         AlertManager.tick(client)
         net.johnceo.sparklingmutuals.sync.SafariPartySync.tick(client)

@@ -8,6 +8,10 @@ import net.azureaaron.hmapi.network.packet.s2c.HypixelS2CPacket
 import net.azureaaron.hmapi.network.packet.v2.s2c.PartyInfoS2CPacket
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.johnceo.sparklingmutuals.LocalChat
+import net.johnceo.sparklingmutuals.config.ConfigManager
+import net.johnceo.sparklingmutuals.config.SafariTheme
+import net.minecraft.network.chat.ClickEvent
+import net.minecraft.network.chat.Component
 import net.johnceo.sparklingmutuals.safari.completion.PersonalBestPlayers
 import net.minecraft.client.Minecraft
 
@@ -25,14 +29,29 @@ object PartyManager {
     fun init() {
         HypixelPacketEvents.HELLO.register(::handlePacket)
         HypixelPacketEvents.PARTY_INFO.register(::handlePacket)
-        ClientReceiveMessageEvents.GAME.register { message, _ ->
+        ClientReceiveMessageEvents.GAME.register { message, overlay ->
+            if (overlay) return@register
             val change = PartyRosterSignals.change(message.string)
             if (change != null) Minecraft.getInstance().execute {
+                val player = Minecraft.getInstance().player
+                val joined = PartyRosterSignals.joinedPlayer(message.string)
+                if (ConfigManager.finderJoinCards && player != null && joined != null &&
+                    !joined.equals(player.name.string, ignoreCase = true)) {
+                    val row = Component.literal("$joined joined. ")
+                        .append(lookupButton("[Tickets]", "/ticket $joined"))
+                        .append(" ")
+                        .append(lookupButton("[Unique Sparklings]", "/sm sparklingplayer $joined"))
+                    player.sendSystemMessage(LocalChat.component(row))
+                }
                 roster.invalidate(); revision++
                 // A notification can arrive while a packet for the old party is in flight.
                 if (requestedAt != 0L) refreshAgain = true else requestPartyInfo()
             }
         }
+    }
+
+    private fun lookupButton(label: String, command: String) = Component.literal(label).withStyle {
+        it.withColor(SafariTheme.CHAT_ACCENT).withUnderlined(true).withClickEvent(ClickEvent.RunCommand(command))
     }
 
     private fun handlePacket(packet: HypixelS2CPacket) {

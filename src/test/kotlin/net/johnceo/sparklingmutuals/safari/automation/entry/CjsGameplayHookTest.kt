@@ -15,12 +15,17 @@ object CjsTakeoverFixture {
 
 class CjsGameplayHookTest {
     private data class Hook(val mixin:String,val handler:String,val event:Any,val args:Array<Any>,val target:String,val desc:String)
+    //? if >=26.4 {
+    /*private fun testKey() = KeyEvent(87,0,0,false)
+    *///? } else {
+    private fun testKey() = KeyEvent(87,0,0)
+    //? }
     @Test fun `native keyboard and mouse hooks latch a brief press without cancelling vanilla input`() {
         val c=EntryFixtures.context()
         val frame=CjsEntryFrame(c,CjsRoomSignal(c,7,setOf("Bluebird")),1,true,0,true,true,false,
             true,true,false,false,UUID(0,99),true,true,CjsApproachOutcome.WAITING,null)
         for((mixin,handler,event,args,target,desc) in listOf(
-            Hook("CjsEntryKeyboardMixin","cjEntryKey",KeyEvent(87,0,0),arrayOf(42L,1,KeyEvent(87,0,0)),
+            Hook("CjsEntryKeyboardMixin","cjEntryKey",testKey(),arrayOf(42L,1,testKey()),
                 "KeyboardHandler","(JILnet/minecraft/client/input/KeyEvent;)V"),
             Hook("CjsEntryMouseMixin","cjEntryMouse",MouseButtonInfo(0,0),arrayOf(42L,MouseButtonInfo(0,0),1),
                 "MouseHandler","(JLnet/minecraft/client/input/MouseButtonInfo;I)V"))) {

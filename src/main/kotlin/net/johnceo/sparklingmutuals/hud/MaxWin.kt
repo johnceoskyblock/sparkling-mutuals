@@ -11,7 +11,11 @@ import net.johnceo.sparklingmutuals.safari.SafariTracking
 import net.johnceo.sparklingmutuals.safari.resources.FloorDropType
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.pipeline.RenderPipelines
+*///? } else {
 import net.minecraft.client.renderer.RenderPipelines
+//? }
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance
 import net.minecraft.client.resources.sounds.SoundInstance
 import net.minecraft.resources.Identifier
@@ -119,7 +123,11 @@ internal object MaxWin {
             // Fill the viewport while preserving the supplied image's aspect ratio.
             val scale = maxOf(width / 498f, height / 410f)
             val w = (498 * scale).toInt(); val h = (410 * scale).toInt()
+            //? if >=26.4 {
+            /*g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, image, (width - w) / 2, (height - h) / 2,
+            *///? } else {
             g.blit(RenderPipelines.GUI_TEXTURED, image, (width - w) / 2, (height - h) / 2,
+            //? }
                 0f, 0f, w, h, 498, 410, 498, 410, ((255 * .35 * fade).toInt() shl 24) or 0xFFFFFF)
         }
         fun rgb(x: Int) = Color.HSBtoRGB(((now % 5000) / 5000f + x.toFloat() / width.coerceAtLeast(1)) % 1f, .75f, 1f) and 0xFFFFFF

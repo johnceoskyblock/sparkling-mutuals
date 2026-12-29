@@ -29,7 +29,7 @@ object ContestHud {
         val inactive=!preview && ContestTracker.betweenContests()
         val scale=ContestConfig.layoutFor(w.guiScaledWidth,w.guiScaledHeight).renderScale(w.guiScaledWidth,w.guiScaledHeight,WIDTH,panelHeight(inactive))
         val earned=preview || ContestTracker.isComplete()
-        val tier=if(preview) "Uncommon" else ContestTracker.currentTier()
+        val tier=if(preview) "Uncommon" else ContestTracker.hudTier()
         val theme=HudThemes.ticketColor(earned,inactive,tier)
         val style=AppearanceConfig.panels.getValue("miria")
         g.pose().pushMatrix();g.pose().translate(x.toFloat(),y.toFloat());g.pose().scale(scale,scale)
@@ -45,7 +45,7 @@ object ContestHud {
         if(!inactive) {
             var top=29
             if(ContestConfig.showBracket) { row("Bracket",tier.ifBlank { "—" },top,if(tier.isBlank()) HudRow.GRAY else HudThemes.tierColor(tier));top+=11 }
-            val score=if(preview) 1234 else ContestTracker.currentPoints()
+            val score=if(preview) 1234 else ContestTracker.hudPoints()
             if(ContestConfig.showScore) { row("Score",if(score<0) "—" else String.format(Locale.ROOT,"%,d",score),top,0xFFFFCC66.toInt());top+=11 }
             g.text(HudFonts.font,if(ContestConfig.firstClassTicket) "First-Class Ticket" else "Basic Ticket",6,top,style.labels.resolve(0xFFCCCCCC.toInt()),HudFonts.shadow)
             UiIcons.draw(g,WIDTH-17,top,if(earned) UiIcons.Kind.CHECK else UiIcons.Kind.CROSS,

@@ -8,6 +8,19 @@ import org.junit.jupiter.api.Test
 class PartyRepliesTest {
     private val tickets = PartyCommand(PartyCommandKind.TICKETS, "JohnCEO")
     private val result = "JohnCEO: Basic (233), Economy (0), Premium (0), First-Class (5)"
+    @Test fun `first help sender owns all chunks even when command lists differ`() {
+        val help = PartyCommand(PartyCommandKind.HELP)
+        val history = PartyResponseHistory()
+        val roster = listOf("first", "other")
+        history.record("[SM] Commands [2/2]: tail only", "other", "Other")
+        assertFalse(history.otherHelpResponder(help, 0, roster, "First"))
+        history.record("[SM] Commands [1/3]: newer list", null, "First")
+        history.record("[SM] Commands [1/2]: older list", "other", "Other")
+        assertFalse(history.otherHelpResponder(help, 0, roster, "first"))
+        assertTrue(history.otherHelpResponder(help, 0, roster, "Other"))
+        assertFalse(history.otherHelpResponder(help, history.cursor, roster, "Other"))
+    }
+
     @Test fun `each party member can publish their PB after earlier members reply`() {
         val names = listOf("Alice", "Bob", "Charlie")
         val roster = listOf("first", "second", "third")

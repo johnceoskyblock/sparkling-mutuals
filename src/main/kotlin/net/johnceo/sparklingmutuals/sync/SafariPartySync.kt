@@ -45,6 +45,7 @@ object SafariPartySync {
     private var matchingParty=false
     private var sampleAt=0L
     private var helloAt=0L
+    private var lastEntryRosterCheckAt = 0L
     private var lastHello=""
     private var lastHotspotPreference: List<SafariBiome>? = null
     private var hotspotRetryAt=0L
@@ -68,6 +69,7 @@ object SafariPartySync {
     private var appliedRun: SafariRun?=null
     private val appliedReports=mutableSetOf<Pair<String,String>>()
     private var lastInstructionAt=0L
+    private var queuedInstruction: PartySyncState.Notification? = null
     private val acknowledgments=linkedSetOf<String>()
     private val instructionAcknowledgments=mutableSetOf<String>()
     private var lastRoster=emptySet<String>()
@@ -172,22 +174,26 @@ object SafariPartySync {
         val confirmed=initialize(client)
         val current=state ?: return
         val server=lobby ?: return
-        val run=SafariTracking.ledger.current
-        if (run?.entry?.admission != null || run?.entry?.hotspot != null) ticketed = true
         val context=PartySyncTransport.Context(server,current.self,current.roster.sorted())
-        val roomStatus=transport.roomStatus()
-        val usable=roomStatus.ready && (!roomStatus.atomic || entryDiscoveries.snapshot(roomStatus.generation)!=null) ||
-            transport.runCapability && transport.coordinationAvailable
-        if(!transport.updateRequired && routing.tick(context,now,usable,matchingParty) && routing.provider=="backup") {
-            val generation=routing.generation
-            val origin=routing.backupOrigin
-            if(generation!=null && origin!=null && current.transitionAuthority("backup",generation)) {
-                entryDiscoveries.welcome(-1,false);startingFoodBalances.clear();bootstrapQueue.clear()
-                acknowledgments.clear();instructionAcknowledgments.clear()
-                transport.useBackup(origin,generation,routing.nonce)
-                client.player?.sendSystemMessage(net.minecraft.network.chat.Component.literal("[SM] Shared Safari sync switched to backup."))
+        // Serialize queued recovery, route acceptance and adoption with transport callbacks.
+        synchronized(transport) {
+            val roomStatus=if(transport.roomStatus().context==context) transport.drainIncoming() else transport.roomStatus()
+            if(state !== current || lobby != server) return
+            val usable=roomStatus.ready && (!roomStatus.atomic || entryDiscoveries.snapshot(roomStatus.generation)!=null) ||
+                transport.runCapability && transport.coordinationAvailable
+            if(!transport.updateRequired && routing.tick(context,now,usable,matchingParty,transport.primaryRateLimited) && routing.provider=="backup") {
+                val generation=routing.generation
+                val origin=routing.backupOrigin
+                if(generation!=null && origin!=null && current.transitionAuthority("backup",generation)) {
+                    entryDiscoveries.welcome(-1,false);startingFoodBalances.clear();bootstrapQueue.clear()
+                    acknowledgments.clear();instructionAcknowledgments.clear()
+                    transport.useBackup(origin,generation,routing.nonce)
+                    client.player?.sendSystemMessage(net.minecraft.network.chat.Component.literal("[SM] Shared Safari sync switched to backup."))
+                }
             }
         }
+        val run=SafariTracking.ledger.current
+        if (run?.entry?.admission != null || run?.entry?.hotspot != null) ticketed = true
         transport.tick(context,now,confirmed)
         if(transport.updateRequired && !updateNoticeShown) {
             updateNoticeShown=true
@@ -291,18 +297,36 @@ object SafariPartySync {
         }
         if(ConfigManager.hotspotAnnouncer && current.authority && !current.conflict && matchingParty && transport.ready &&
             (!transport.backup || entryDiscoveries.snapshot(transport.roomStatus().generation)!=null) &&
-            PartyManager.isLeader(client.player!!.uuid.toString()) && current.leader==current.self && now-lastInstructionAt>=500) {
-            val notice=current.assignmentInstructions(now).firstOrNull {
-                it.player != current.self && it.id !in current.sentNotifications &&
+            current.canAnnounce(transport.hotspotAnnouncerCapability, PartyManager.isLeader(client.player!!.uuid.toString())) && now-lastInstructionAt>=500) {
+            val announceAll=ConfigManager.announceAllHotspotAssignments
+            val notice=current.assignmentInstructions(now,announceAll).firstOrNull {
+                (announceAll || it.player != current.self) && it.id !in current.sentNotifications &&
                     !current.wasInstructed(it.player,it.biome)
             }
             notice?.let { notice ->
-                val name=name(client,notice.player) ?: return@let
-                if (!PartyManager.sendPartyChat(client, "$name you are assigned ${notice.biome.label} biome!")) return@let
-                current.sentNotifications.add(notice.id);lastInstructionAt=now
-                current.markInstructed(notice.player,notice.biome)
-                if(current.notifications.any { it.id==notice.id } && instructionAcknowledgments.add(notice.id))
-                    acknowledgments.add(notice.id)
+                val name=if(notice.player==current.self) client.player!!.name.string else name(client,notice.player) ?: return@let
+                if (queuedInstruction != null) return@let
+                val runId = current.serverRun
+                queuedInstruction = notice
+                val queued = PartyManager.sendTrackedPartyChat(client, "$name you are assigned ${notice.biome.label} biome!",
+                    guard = {
+                        state === current && current.serverRun == runId && matchingParty && transport.ready &&
+                            ConfigManager.hotspotAnnouncer && !current.conflict &&
+                            current.canAnnounce(transport.hotspotAnnouncerCapability,
+                                client.player?.uuid?.toString()?.let(PartyManager::isLeader) == true) &&
+                            current.assignmentInstructions(System.currentTimeMillis(), ConfigManager.announceAllHotspotAssignments)
+                                .any { it == notice }
+                    },
+                    sent = {
+                        queuedInstruction = null
+                        current.sentNotifications.add(notice.id)
+                        lastInstructionAt = System.currentTimeMillis()
+                        current.markInstructed(notice.player, notice.biome)
+                        if ((transport.hotspotAnnouncerCapability || current.notifications.any { it.id == notice.id }) &&
+                            instructionAcknowledgments.add(notice.id)) acknowledgments.add(notice.id)
+                    },
+                    dropped = { if (queuedInstruction === notice) queuedInstruction = null })
+                if (!queued) queuedInstruction = null
             }
         }
     }
@@ -365,6 +389,7 @@ object SafariPartySync {
     }
     private fun hello(client: Minecraft,current: PartySyncState): JsonObject = JsonObject().apply {
         addProperty("version",1);addProperty("action","hello");addProperty("display",ConfigManager.hotspotAnnouncer)
+        if (transport.hotspotAnnouncerCapability) addProperty("canAnnounce", ConfigManager.hotspotAnnouncer)
         addProperty("ticketed",ticketed)
         if(transport.hotspotPreferencesCapability) {
             val resources=SafariTracking.ledger.current?.resources
@@ -471,6 +496,13 @@ object SafariPartySync {
         localSparkling[word]=localSparkling[word] or bit
     }
     private fun observeChat(text: String) {
+        if (ConfigManager.hotspotAnnouncer && SafariMessages.entryPlayer(text) != null) {
+            val now = System.currentTimeMillis()
+            if (now - lastEntryRosterCheckAt >= 5_000L) {
+                lastEntryRosterCheckAt = now
+                PartyManager.requestPartyInfo()
+            }
+        }
         if(!SafariIsland.onIsland) return
         if (transferMessage.matches(text)) {
             SafariAssist.markDeparting()
@@ -595,7 +627,7 @@ object SafariPartySync {
             }
             "hotspots" -> if(transport.hotspotCapability && transport.biomeCapability && matchingParty) {
                 val payload=root.get("payload")?.takeIf { it.isJsonObject }?.asJsonObject ?: return
-                if (current.hotspots(payload)) hotspotWinHistory.remember(current.roster, current.hotspotWins)
+                if (current.hotspots(payload, transport.hotspotAnnouncerCapability)) hotspotWinHistory.remember(current.roster, current.hotspotWins)
                 else logger.debug("Party sync rejected hotspot snapshot")
                 current.notifications.filter { current.wasInstructed(it.player,it.biome) }.forEach {
                     if(instructionAcknowledgments.add(it.id)) acknowledgments.add(it.id)
@@ -822,7 +854,7 @@ object SafariPartySync {
         hotspotRetryAt=0
         local.fill(0);local[17]=-1;local[33]=PartySyncProtocol.AGGREGATE_VERSION;localSparkling.fill(0);localNests=0;lastNests=-1;lastSparkling=""
         lastAggregate="";produced="";liveFingerprint="";due=0;pendingLive=false;seenWalls=0;lastRoster=emptySet()
-        reportQueue.clear();submittedReports.clear();biomeReportRetryAt.clear();biomeChatDue.clear();pendingReports.clear();discoveryReports.clear();notifiedSparks.clear();lastInstructionAt=0
+        reportQueue.clear();submittedReports.clear();biomeReportRetryAt.clear();biomeChatDue.clear();pendingReports.clear();discoveryReports.clear();notifiedSparks.clear();lastInstructionAt=0;queuedInstruction=null
         seenTroodon=0;appliedRun=null;appliedReports.clear()
         startingFoodBalances.clear()
         openedWalls.clear()

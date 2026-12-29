@@ -1,5 +1,7 @@
 # Forest bird completion
 
+Bird highlights and Forest floor highlights are independent. Hiding Bluebird, Parakeet or Macaw leaves Yogi Berry, Wriggleworm and Bag of Seeds under their own floor settings. Hiding floor drops leaves bird highlights available. Normal mode, biome and party requirements still apply. Standard retains its visible-only floor markers.
+
 ## Scope
 
 When all non-bird requirements were locally verified in Forest and the last food batch is already in use (zero held food and zero remaining floor food), leaving Forest does not cancel that pending completion. Actual spawn confirmations must finish the feeder batch; Unique and Full Clear still require their normal bird captures. The retained proof belongs to the same run and mode, and changed sparkling requirements or an uncaught sparkling still block reporting. A completed report can remain queued while crossing the biome boundary.

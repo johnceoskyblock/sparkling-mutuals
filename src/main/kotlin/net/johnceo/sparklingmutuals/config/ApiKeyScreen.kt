@@ -39,11 +39,20 @@ class ApiKeyScreen(private val parent: Screen?) : Screen(Component.literal("Hypi
         }
         control(2, "Back") { onClose() }
     }
+    //? if >=26.4 {
+    /*override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX(); val mouseY = graphics.mouseY(); val delta = graphics.partialTicks()
+    *///? } else {
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //? }
         graphics.fill(0, 0, width, height, (SettingsPalette.background))
         graphics.centeredText(font, title, width / 2, height / 2 - 66, (SettingsPalette.accent))
         graphics.centeredText(font, Component.literal(status), width / 2, height / 2 + 31, SettingsPalette.text)
+        //? if >=26.4 {
+        /*super.extractRenderState(graphics)
+        *///? } else {
         super.extractRenderState(graphics, mouseX, mouseY, delta)
+        //? }
     }
     override fun onClose() { minecraft.smSetScreen(parent) }
     override fun isPauseScreen() = false

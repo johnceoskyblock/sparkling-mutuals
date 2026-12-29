@@ -1,6 +1,12 @@
-## v5.1.1
+## v6.2.0
+
+### Full & Full No Auto Update
+
+- Added **Auto Leave Gazer Beds** — Automatically exits beds when hunting Gazers in Haunted. Disabled by default.
+- Fixed bird food highlights relying on bird ESP settings. Yogi Berry, Wriggleworm and Bag of Seeds can now be highlighted independently.
 
 ### All editions
 
-- Type `/smpf` to open Safari Party Finder. `/sm partyfinder` still works.
-- Builds are available for Minecraft **26.2** and **26.3**. Minecraft 26.1.2 downloads remain available in older releases.
+- Fixed an issue where party sync could unnecessarily switch to the backup server while the primary was recovering.
+- Fixed rate limits incorrectly triggering backup server switches.
+- Improved party sync reliability during temporary connection interruptions.

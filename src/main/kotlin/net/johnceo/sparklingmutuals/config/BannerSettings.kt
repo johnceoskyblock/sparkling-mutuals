@@ -18,6 +18,7 @@ class BannerSettings {
     fun apply(): Boolean {
         var changed = appearance.apply() || enabled != BannerConfig.enabled || encounters.maxWinMusic != BannerConfig.maxWinMusic
         BannerConfig.maxWinMusic = encounters.maxWinMusic
+        changed = encounters.applyEditionOptions() || changed
         if(BannerConfig.enabled && !enabled) SafariBanners.silence()
         BannerConfig.enabled=enabled
         javaClass.declaredFields.filter { it.isAnnotationPresent(Accordion::class.java) && it.name!="appearance" }.forEach { field ->
@@ -28,6 +29,7 @@ class BannerSettings {
     }
 }
 open class CommonEncounterBanners {
+    internal open fun applyEditionOptions(): Boolean = false
     @JvmField @ConfigOption(name="All bird food collected",desc="") @Accordion val food=BannerOption(BannerKind.BIRD_FOOD)
     @JvmField @ConfigOption(name = "Bird feeder empty", desc = "") @Accordion val feeder=BannerOption(BannerKind.FEEDER_EMPTY)
     @JvmField @ConfigOption(name="All gems ready",desc="") @Accordion val gems=BannerOption(BannerKind.GEMS)
@@ -48,7 +50,7 @@ class ContestBanners {
 }
 class BannerOption(private val kind: BannerKind) {
     val textHint get()=when(kind) {
-        BannerKind.HIDEYHO_LOCATION -> "Use <LOCATION> for Inside or Outside."
+        BannerKind.HIDEYHO_LOCATION -> "Use <LOCATION> for the full location, such as Inside, Attic."
         BannerKind.BIOME_DONE -> "Use <BIOME> for the completed biome."
         BannerKind.PARTY_KICKED -> "Use <PLAYER> for the player reporting a kick."
         else -> ""

@@ -172,7 +172,11 @@ object SparklingEncounters {
         if (ConfigManager.sparklingSoundVolume <= 0) return null
         val id = Identifier.tryParse(ConfigManager.sparklingSound) ?: return null
         val sound = BuiltInRegistries.SOUND_EVENT.getOptional(id).orElse(null) ?: return null
+        //? if >=26.4 {
+        /*return SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), 1f, ConfigManager.sparklingSoundVolume.coerceIn(0, 100) / 100f)
+        *///? } else {
         return SimpleSoundInstance.forUI(sound, 1f, ConfigManager.sparklingSoundVolume.coerceIn(0, 100) / 100f)
+        //? }
             .also { client.soundManager.play(it) }
     }
     fun leave() {

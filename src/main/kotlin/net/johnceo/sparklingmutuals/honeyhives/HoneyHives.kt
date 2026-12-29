@@ -4,7 +4,11 @@ import net.johnceo.sparklingmutuals.compat.*
 import java.nio.file.Files
 import java.util.Properties
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback
 import net.fabricmc.fabric.api.event.player.UseBlockCallback

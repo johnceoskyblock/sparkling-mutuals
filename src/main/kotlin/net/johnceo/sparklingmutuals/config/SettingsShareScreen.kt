@@ -54,8 +54,17 @@ internal class SettingsShareScreen(private val parent: SafariConfigScreen) : Scr
         error = failed
     }
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mx = g.mouseX(); val my = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {
+    //? }
+        //? if >=26.4 {
+        /*g.extractWithoutMouse { parent.extractRenderState(g) }
+        *///? } else {
         parent.extractRenderState(g, -1, -1, delta)
+        //? }
         g.fill(0, 0, width, height, 0xB8000000.toInt())
         g.fill(left, top, left + panelWidth, top + 130, SettingsPalette.surface)
         g.outline(left, top, panelWidth, 130, SettingsPalette.border)
@@ -69,7 +78,11 @@ internal class SettingsShareScreen(private val parent: SafariConfigScreen) : Scr
         lines("Share settings and HUD layouts across instances. Account details and saved Safari records are excluded.",
             top + 30, SettingsPalette.muted)
         lines(status, top + 67, if (error) SettingsPalette.red else SettingsPalette.text)
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mx, my, delta)
+        //? }
     }
 
     override fun onClose() = minecraft.smSetScreen(parent)

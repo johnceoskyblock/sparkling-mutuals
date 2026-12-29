@@ -30,8 +30,8 @@ abstract class PublishReleaseTask : DefaultTask() {
         val sha = requireNotNull(env["GITHUB_SHA"])
         require(sha.matches(Regex("[a-f0-9]{40}"))) { "Missing immutable workflow commit" }
         val targets = targetProperties.get().map { (target, props) ->
-            val (fabric, hm) = props.split('|')
-            TargetSpec(target, fabric, hm)
+            val (fabric, hm, loader) = props.split('|')
+            TargetSpec(target, fabric, hm, loader)
         }
         val directory = distributionDirectory.get().asFile
         val files = verifyDistribution(directory.listFiles()!!.filter { it.extension == "jar" }.map { it.toPath() }, targets,

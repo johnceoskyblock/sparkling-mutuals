@@ -47,7 +47,11 @@ internal object SaleProfileEvidence {
             "CLICK THIS TO SUGGEST IT IN CHAT [NO DASHES]"))return null
         val ids=mutableSetOf<String>()
         var invalid=false
+        //? if >=26.4 {
+        /*message.visitUnbounded(net.minecraft.network.chat.FormattedText.StyledContentConsumer<Boolean> {style,text ->
+        *///? } else {
         message.visit(net.minecraft.network.chat.FormattedText.StyledContentConsumer<Boolean> {style,text ->
+        //? }
             if(text.isNotEmpty()) {
                 val click=style.clickEvent
                 if(click!=null) {

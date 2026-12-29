@@ -94,3 +94,7 @@ Customization > Critter colors > Cavern critter colors > Scrappy ESP contains se
 2026-10-26 — Removed ordinary ESP added solely for automatic Sparkling checks and its per-UUID linger. Capture/source and profitable-highlight exceptions remain separate.
 
 2026-10-19 (America/New_York) — Uniform species reference; audited evidence, modes, display and lifecycle. Reviewed source: `93de7ff3b0de2ccdd4a42bf48bc19efda6e9caee`; no local runtime source changes reviewed. See [revision convention](../DOCUMENTATION_GUIDE.md).
+
+## Armadillo Locator test
+
+The Cavern HUD shows up to three locally detected Scrappys, using mapped Cavern area names and showing first-sighting coordinates when none match. Full Clear enables the widget and food column by default. Unique has a separate opt-in. Missed food identification shows as **Food unknown**. Standard only records locally visible bodies and only uses those bodies for food inference. Move and resize the widget in `/sm gui`. Back matches within ten blocks in three dimensions. Other mapped centers match within five blocks. Food colors use the Scrappy food palette.

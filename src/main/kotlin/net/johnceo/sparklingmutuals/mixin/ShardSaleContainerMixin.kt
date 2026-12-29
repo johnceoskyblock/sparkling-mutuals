@@ -13,6 +13,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo
 /** Passive render hooks only. No input changes, server stacks, requests, scanning or disk work. */
 @Mixin(AbstractContainerScreen::class)
 abstract class ShardSaleContainerMixin {
+    //? if >=26.4 {
+    /*@Shadow protected abstract fun `shadow$getHoveredSlot`(): net.minecraft.client.gui.components.inventory.SlotWidget?
+
+    @Inject(method=["extractRenderState"],at=[At("HEAD")])
+    private fun beginMarketTooltip(graphics: GuiGraphicsExtractor, ci: CallbackInfo) {
+        ShardSaleGuidance.beginTooltip(this as AbstractContainerScreen<*>, `shadow$getHoveredSlot`()?.slot())
+    }
+
+    @Inject(method=["extractRenderState"],at=[At("RETURN")])
+    private fun finishMarketOverlay(graphics: GuiGraphicsExtractor, ci: CallbackInfo) {
+        val screen = this as AbstractContainerScreen<*>
+        screen.menu.slots.forEach { ShardSaleGuidance.draw(screen, graphics, it) }
+        net.johnceo.sparklingmutuals.skyblock.market.WholeBoxTotalOverlay.render(screen, graphics)
+        net.johnceo.sparklingmutuals.skyblock.market.ShardSaleSidebar.render(screen, graphics, graphics.mouseX(), graphics.mouseY())
+        net.johnceo.sparklingmutuals.skyblock.market.BazaarOfferSidebar.render(screen, graphics, graphics.mouseX(), graphics.mouseY())
+        ShardSaleGuidance.endTooltip()
+    }
+    *///? } else {
     // Shadow the field only: Kotlin property accessors collide with other mods' public accessors.
     @Shadow @JvmField protected var hoveredSlot: Slot?=null
     @Inject(method=["extractSlot"],at=[At("RETURN")])
@@ -28,4 +46,5 @@ abstract class ShardSaleContainerMixin {
     }
     @Inject(method=["extractTooltip"],at=[At("RETURN")])
     private fun rangeTooltipEnd(graphics: GuiGraphicsExtractor,mouseX: Int,mouseY: Int,ci: CallbackInfo) {ShardSaleGuidance.endTooltip()}
+    //? }
 }

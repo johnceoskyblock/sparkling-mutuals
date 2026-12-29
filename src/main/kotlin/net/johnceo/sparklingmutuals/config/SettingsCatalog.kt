@@ -152,12 +152,13 @@ class SettingsCatalog(settings: SafariSettings) {
             if(owner is CritterStyleSettings)return owner.rows(path)
             val result=fields(owner.javaClass).mapNotNull { field ->
                 if(owner is SafariSettings.SafariTeammateSettings && field.name in setOf("color","textScale"))return@mapNotNull null
+                if(SafariSettings.standardEdition && owner is ScrappyAppearanceSettings && field.name=="textScale")return@mapNotNull null
                 if(owner is PanelAppearanceSettings && field.name=="expansion" && !owner.supportsExpansion)return@mapNotNull null
                 field.getAnnotation(ConfigOption::class.java)?.let { meta ->
                     field.isAccessible=true
                     val grouped=field.isAnnotationPresent(Accordion::class.java)
                     val value=if(grouped) field.get(owner) ?: return@mapNotNull null else null
-                    val singleControl = if (SafariSettings.standardEdition && value is ScrappyAppearanceSettings) value.unknown else value
+                    val singleControl = value
                     if(path.startsWith("ESP /") && (singleControl is ColorChoice || singleControl is EspLabelSettings)) {
                         val child=rows(singleControl,path+" / "+meta.name).single()
                         return@mapNotNull child.copy(name=meta.name,description=meta.desc,path=path+" / "+meta.name,navigationName=field.name)

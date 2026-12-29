@@ -20,7 +20,12 @@ class CatchCountScreen(private val parent: Screen? = null) : Screen(net.minecraf
         }
         addRenderableWidget(Button.builder(Component.literal("Back")) { onClose() }.bounds(width / 2 - 50, height - 26, 100, 20).build())
     }
+    //? if >=26.4 {
+    /*override fun extractRenderState(graphics: GuiGraphicsExtractor) {
+        val mouseX = graphics.mouseX(); val mouseY = graphics.mouseY(); val delta = graphics.partialTicks()
+    *///? } else {
     override fun extractRenderState(graphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
+    //? }
         graphics.fill(0, 0, width, height, SettingsPalette.background)
         val panel = SafariPanels.captures(SafariTracking.run, selected)
         val panelWidth = panel.width(font::width)
@@ -29,7 +34,11 @@ class CatchCountScreen(private val parent: Screen? = null) : Screen(net.minecraf
         val label = when { SafariTracking.ledger.current != null -> "Current run"; SafariTracking.run != null -> "Last run"; else -> "Waiting for a Safari run" }
         graphics.centeredText(font, Component.literal(label), width / 2, 10, selected.color)
         graphics.centeredText(font, Component.literal("Counts stay until the next Safari run"), width / 2, height - 40, 0xFFAAAAAA.toInt())
+        //? if >=26.4 {
+        /*super.extractRenderState(graphics)
+        *///? } else {
         super.extractRenderState(graphics, mouseX, mouseY, delta)
+        //? }
     }
     override fun onClose() { minecraft.smSetScreen(parent) }
     override fun isPauseScreen() = false

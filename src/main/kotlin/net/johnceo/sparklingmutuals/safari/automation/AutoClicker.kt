@@ -16,7 +16,11 @@ object AutoClicker {
     private fun allowed(client: Minecraft): Boolean {
         val block = client.hitResult as? BlockHitResult
         val entity = (client.hitResult as? EntityHitResult)?.entity
+        //? if >=26.4 {
+        /*val held = physicalLeftMouseDown(client)
+        *///? } else {
         val held = client.mouseHandler.isLeftPressed && physicalLeftMouseDown(client)
+        //? }
         return ClickConditions(ConfigManager.autoClicker, SafariAssist.biome == SafariBiome.CAVERN, held,
             client.level != null && client.player != null && client.gameMode != null && client.smScreen == null &&
                 client.smOverlay == null && client.mouseHandler.isMouseGrabbed && client.isWindowActive,

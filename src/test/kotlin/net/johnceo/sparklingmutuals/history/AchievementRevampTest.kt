@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test
 class AchievementRevampTest {
     @Test fun `catalog goals and visible hover text match the revised descriptions`() {
         fun goals(measure: Measure)=Achievements.definitions.filter { it.measure==measure }.map { it.goal }.sorted()
-        assertEquals(79,Achievements.definitions.size)
+        assertEquals(85,Achievements.definitions.size)
+        assertEquals(listOf(500L,2500L,10000L,25000L,50000L,100000L),goals(Measure.SAFARI_WEIGHT))
         assertEquals(listOf(25L,50L,75L,100L,150L),goals(Measure.DRY_SPARKLING))
         assertEquals(listOf(10L,25L,50L,75L,100L,200L),goals(Measure.DUPLICATES))
         assertEquals(listOf(10L,20L,30L),goals(Measure.RUNS_SINCE_MACAW))

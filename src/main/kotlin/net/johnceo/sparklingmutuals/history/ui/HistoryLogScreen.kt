@@ -56,7 +56,12 @@ class HistoryLogScreen(private val parent: Screen, private val entry: SparklingE
     private fun jump() {
         source?.let { offset = (it.line - rows / 2).coerceIn(0, track.maxOffset); horizontal = 0 }
     }
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mx = g.mouseX(); val my = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {
+    //? }
         g.fill(0, 0, width, height, 0xF0101014.toInt())
         g.text(font, "${entry.critter} · ${entry.player}", 10, 10, 0xFFFFC94A.toInt())
         val found = source
@@ -86,7 +91,11 @@ class HistoryLogScreen(private val parent: Screen, private val entry: SparklingE
             }
         }
         g.text(font, "Scroll to browse · Shift + scroll sideways", 10, height - 38, 0xFF999999.toInt())
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mx, my, delta)
+        //? }
     }
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
         if (shiftDown(minecraft) || scrollX != 0.0) {

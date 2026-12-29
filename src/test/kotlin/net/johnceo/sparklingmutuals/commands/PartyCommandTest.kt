@@ -22,7 +22,7 @@ class PartyCommandTest {
     @Test fun `profile commands without names target the requesting party member`() {
         for ((text, kind) in listOf("!ticket" to PartyCommandKind.TICKETS, "!tickets" to PartyCommandKind.TICKETS,
             "!missing" to PartyCommandKind.MISSING, "!captures" to PartyCommandKind.CAPTURES,
-            "!sparkling" to PartyCommandKind.SPARKLING)) {
+            "!sparkling" to PartyCommandKind.SPARKLING, "!weight" to PartyCommandKind.WEIGHT)) {
             val request = PartyCommand.fromChat("Party > [MVP++] Friend: $text")!!
             assertEquals("Friend", request.command.ign)
             assertEquals(kind, request.command.kind)

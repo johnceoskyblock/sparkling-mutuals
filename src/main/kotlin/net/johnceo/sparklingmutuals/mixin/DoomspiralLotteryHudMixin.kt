@@ -15,7 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo
 *///? }
 class DoomspiralLotteryHudMixin {
     @Inject(method = ["extractRenderState"], at = [At("HEAD")], cancellable = true)
+    //? if >=26.4 {
+    /*private fun renderLottery(graphics: GuiGraphicsExtractor, ci: CallbackInfo) {
+    *///? } else {
     private fun renderLottery(graphics: GuiGraphicsExtractor, delta: DeltaTracker, ci: CallbackInfo) {
+    //? }
         if (DoomspiralLottery.render(graphics)) ci.cancel()
     }
 }

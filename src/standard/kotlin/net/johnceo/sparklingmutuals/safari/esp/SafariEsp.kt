@@ -1,5 +1,7 @@
 package net.johnceo.sparklingmutuals.safari.esp
 
+import net.johnceo.sparklingmutuals.safari.ui.ArmadilloLocator
+
 //? if >=26.2 {
 /*import net.minecraft.world.entity.EntityTypes as EntityType
 *///? } else {
@@ -10,7 +12,11 @@ import net.johnceo.sparklingmutuals.compat.*
 import com.mojang.authlib.GameProfile
 import java.util.UUID
 import net.johnceo.sparklingmutuals.safari.visibility.LocalVisibility
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext as LevelRenderContext
+*///? } else {
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+//? }
 import net.fabricmc.fabric.api.event.player.UseBlockCallback
 import net.fabricmc.fabric.api.event.player.UseItemCallback
 import net.fabricmc.fabric.api.event.player.UseEntityCallback
@@ -64,6 +70,8 @@ data class SafariEspObservations(val critters: List<EspCritterObservation>, val 
 
 /** Nebulune SafariESP identification and box offsets, adapted to our Fabric renderer without Athen. */
 object SafariEsp {
+    private val scrappyFoods = ScrappyFoods()
+    internal fun armadilloPanel(count: Int, showFood: Boolean) = ArmadilloLocator.panel(count, showFood, scrappyFoods::food, captures::hidden)
     /** Invalidates per-tick contact validation when capture/model eligibility changes. */
     internal var contactRevision=0L
         private set
@@ -298,7 +306,7 @@ object SafariEsp {
         logger.info("Retired captured {} model {}.", species, id)
         targets = targets.filterNot { captures.hidden(it.entity.uuid) }
     }
-    fun clearCaptured() { cavernDiagnostics.clear(); captures.reset(); lastCapsuleInputTick = null; captureMarkers = emptyList(); captureTargets = emptyList(); modelLabels.reset(); motion.reset(); litterbugs.reset(); shyworms.reset();contactRevision++ }
+    fun clearCaptured() { ArmadilloLocator.reset(); scrappyFoods.reset();  cavernDiagnostics.clear(); captures.reset(); lastCapsuleInputTick = null; captureMarkers = emptyList(); captureTargets = emptyList(); modelLabels.reset(); motion.reset(); litterbugs.reset(); shyworms.reset();contactRevision++ }
     fun tick(client: Minecraft) {
         if (level !== client.level) { reset(); level = client.level }
         SafariFloorDrops.state.visit(SafariAssist.biome)
@@ -348,6 +356,11 @@ object SafariEsp {
         captureMarkers = scannedCaptureMarkers
         val lastCaptureTargets = captureTargets
         targets = scannedTargets
+        if (SafariAssist.biome == SafariBiome.CAVERN) {
+            val visibleScrappys = targets.filter { it.species == "Scrappy" && LocalVisibility.entity(it.entity, client) }
+            visibleScrappys.forEach { ArmadilloLocator.observe(it.entity) }
+            scrappyFoods.observe(visibleScrappys.map { it.entity.uuid to it.entity.id })
+        }
         captureTargets = scannedTargets
         val now = System.currentTimeMillis()
         val liveBodyIds = targets.mapTo(hashSetOf()) { it.entity.uuid }
@@ -706,7 +719,8 @@ object SafariEsp {
 
     private fun targetColor(target: Target): Int {
         val mound=target.species=="Rockmite" && target.entity is Display.ItemDisplay
-        return SafariEspConfig.rgb(SafariEspConfig.entityColor(target.species, mound))
+        val food = if (target.species == "Scrappy" && !SafariEspConfig.usesBiomeColor("Scrappy")) scrappyFoods.food(target.entity.uuid) else null
+        return SafariEspConfig.rgb(food?.let { SafariEspConfig.scrappyFoodColors.getValue(it) } ?: SafariEspConfig.entityColor(target.species, mound))
     }
     private fun highlightColor(target: Target): Int =
         if (SafariAssist.isHighlighted(target.entity.id)) SafariEspConfig.rgb(AppearanceConfig.sparklingColor)

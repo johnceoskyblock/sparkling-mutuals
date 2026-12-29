@@ -25,6 +25,7 @@
     "SafariParticleMixin",
     "StandardSafariEntryGuardMixin",
     "TicketRewardClaimMixin",
+    "FusionStockMixin",
     "ShardSaleContainerMixin",
     "ShardSaleScreenBounds"
   ],

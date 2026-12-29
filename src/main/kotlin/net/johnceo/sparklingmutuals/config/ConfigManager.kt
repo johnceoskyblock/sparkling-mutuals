@@ -66,6 +66,7 @@ object ConfigManager {
     var sparklingProfitableShardEsp = true
     var profitableShardEsp = true
     var hotspotAnnouncer = false
+    var announceAllHotspotAssignments = false
     var hotspotShowAllPlayers = true
     var uniqueHotspotAnnouncer = false
     var fullClearHotspotAnnouncer = false
@@ -122,6 +123,8 @@ object ConfigManager {
     var progressProfit = true
     var progressHotspot = true
     var countUniqueOnly = false
+    var armadilloFullClear = true
+    var armadilloUnique = false
     var profitableChecklist = true
     var lakeClearAlert = true
     var missingPanel = true
@@ -139,6 +142,7 @@ object ConfigManager {
     var removeIcyFrost = true
     var recatchWaypoint = false
     var leftClickGazerBed = true
+    var autoLeaveGazerBed = false
     var removeDarkness = true
     var clearWater = true
     var waterOpacity = 60
@@ -190,15 +194,15 @@ object ConfigManager {
     val personalBests = SafariPersonalBests()
     private val flags = mapOf(::safariEntryCooldown to true, ::hudSnapping to true, ::doomspiralThrowTimer to true, ::doomspiralLottery to true, ::autoParty to false, ::autoPartyOnlineOnly to false, ::autoBiomeReports to true, ::uniqueHideCritterEsp to false, ::uniqueHideFloorDropEsp to false,
         ::fullClearHideCritterEsp to false, ::fullClearHideFloorDropEsp to false, ::allScannableCritterChecks to false,
-        ::sparklingHideCritterEsp to false, ::sparklingHideFloorDropEsp to false, ::announceStartingItems to false, ::hotspotAnnouncer to false, ::uniqueHotspotAnnouncer to false, ::fullClearHotspotAnnouncer to false, ::sparklingHotspotAnnouncer to false, ::highlightTeammates to true, ::showTeammateNames to true, ::partyCommandsEnabled to true, ::finderJoinCards to true, ::useCloudApi to true, ::fullClearMode to false, ::sparklingMode to false, ::sparklingProfitableShardEsp to true, ::profitableShardEsp to true, ::timesaveOnly to true, ::warpAlertsEnabled to false,
+        ::sparklingHideCritterEsp to false, ::sparklingHideFloorDropEsp to false, ::announceStartingItems to false, ::hotspotAnnouncer to false, ::announceAllHotspotAssignments to false, ::uniqueHotspotAnnouncer to false, ::fullClearHotspotAnnouncer to false, ::sparklingHotspotAnnouncer to false, ::highlightTeammates to true, ::showTeammateNames to true, ::partyCommandsEnabled to true, ::finderJoinCards to true, ::useCloudApi to true, ::fullClearMode to false, ::sparklingMode to false, ::sparklingProfitableShardEsp to true, ::profitableShardEsp to true, ::timesaveOnly to true, ::warpAlertsEnabled to false,
         ::hideyhoAutoAccept to true, ::autoSelectSafariTicket to true, ::safariEntryAutoEnter to false, ::hideyhoInsideOutside to true, ::hideHauntedPaintings to true, ::shinyDetection to true,
-        ::critterEspEnabled to true, ::floorDropEspEnabled to true, ::warpListRefresh to true, ::customCritterNames to true, ::hotspotHudEnabled to true, ::progressHud to true, ::progressTracks to true, ::splitsHud to true, ::splitsShowSession to true, ::progressProfit to true, ::progressHotspot to true, ::hotspotShowAllPlayers to true, ::countUniqueOnly to false, ::profitableChecklist to true, ::lakeClearAlert to true, ::missingPanel to true, ::biomeObjectives to true,
+        ::critterEspEnabled to true, ::floorDropEspEnabled to true, ::warpListRefresh to true, ::customCritterNames to true, ::hotspotHudEnabled to true, ::progressHud to true, ::progressTracks to true, ::splitsHud to true, ::splitsShowSession to true, ::progressProfit to true, ::progressHotspot to true, ::hotspotShowAllPlayers to true, ::countUniqueOnly to false, ::profitableChecklist to true, ::armadilloFullClear to true, ::armadilloUnique to false, ::lakeClearAlert to true, ::missingPanel to true, ::biomeObjectives to true,
         ::objectiveCaptureReminder to true, ::objectiveShinyReminder to true,
         ::doomSoloPbChat to true, ::doomDuoPbChat to true, ::doomObservedSoloPbChat to true, ::doomObservedDuoPbChat to true,
         ::wumpaSoloPbChat to true, ::wumpaDuoPbChat to true, ::wumpaObservedSoloPbChat to true, ::wumpaObservedDuoPbChat to true,
         ::fullClearPbChat to true, ::uniquePbChat to true, ::partyUniquePbChat to true,
         ::autoReconnectHypixel to false, ::autoJoinSkyBlock to false,
-        ::highlightBeeNests to true, ::removeIcyFrost to true, ::recatchWaypoint to false, ::leftClickGazerBed to true,
+        ::highlightBeeNests to true, ::removeIcyFrost to true, ::recatchWaypoint to false, ::leftClickGazerBed to true, ::autoLeaveGazerBed to false,
         ::removeDarkness to true, ::clearWater to true, ::sparklingAlert to true, ::sparklingCatchCount to true,
         ::sparklingPartyAnnouncer to true, ::catchCountPanel to false, ::autoClicker to true, ::candleHitbox to true, ::holdManagerOnKick to true, ::downtimeCommand to true, ::honeyHives to true, ::huntingBoxValue to true, ::ubiksCubeTimer to false, ::shardSaleGuidance to true, ::skillOverflow to true, ::skillOverflowChat to true, ::skillOverflowNumbers to false, ::estimatedItemValue to true, ::estimatedChestValue to true, ::phantomleafSolver to true, ::achievements to true, ::achievementSound to true, ::achievementsToParty to false, ::runCoinsInstaSell to false,
         ::hideCaptureChat to true, ::hideGroundCapsules to true, ::hideFlyingCapsules to true,

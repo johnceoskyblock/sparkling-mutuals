@@ -77,3 +77,8 @@ Octodex|DIVINE|false
 Nuevadex|DIVINE|false
 Decadex|DIVINE|false
 Double Trouble|SPECIAL|true
+Safari Regular|RARE|false
+Safari Veteran|EPIC|false
+Safari Expert|LEGENDARY|false
+Safari Master|MYTHIC|false
+Safari Legend|DIVINE|false

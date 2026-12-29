@@ -12,7 +12,11 @@ internal object MarketSlotName {
         val visible=StringBuilder()
         var count=0
         var bold=true
+        //? if >=26.4 {
+        /*component.visitUnbounded(FormattedText.StyledContentConsumer<Boolean> {style,text ->
+        *///? } else {
         component.visit(FormattedText.StyledContentConsumer<Boolean> {style,text ->
+        //? }
             StringDecomposer.iterateFormatted(text,style) {_,effective,codePoint ->
                 if(count<4 && !effective.isBold)bold=false
                 count++

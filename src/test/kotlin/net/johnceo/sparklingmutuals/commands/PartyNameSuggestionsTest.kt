@@ -49,8 +49,13 @@ class PartyNameSuggestionsTest {
                         }
                     }
             }, 0)
+        //? if >=26.4 {
+        /*assertTrue("Lnet/minecraft/commands/SuggestionBox\$Result;computeSuggestions(I)Ljava/util/concurrent/CompletableFuture;" in targets)
+        assertTrue("Lnet/minecraft/commands/suggestions/SuggestionContext;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;" in targets)
+        *///? } else {
         assertTrue("Lcom/mojang/brigadier/CommandDispatcher;getCompletionSuggestions(Lcom/mojang/brigadier/ParseResults;I)Ljava/util/concurrent/CompletableFuture;" in targets)
         assertTrue("Lnet/minecraft/commands/SharedSuggestionProvider;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;" in targets)
+        //? }
     }
 
     @Test fun `sparkling party commands suggest multi word critters and disambiguated player names`() {

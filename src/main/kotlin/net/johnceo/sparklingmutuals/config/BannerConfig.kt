@@ -11,6 +11,7 @@ object BannerConfig {
     val options=BannerKind.entries.associateWith { defaults(it) }.toMutableMap()
     private fun defaults(kind: BannerKind)=BannerPreference(true,0,kind.text,AppearanceConfig.color(kind.rgb),kind.seconds,kind.sound)
     var enabled=true
+    var keepHideyhoUntilCollected = false
     var maxWinMusic = false
     var background=true;var color="0:155:18:25:37";var gradient=2;var tint=true;var border=true
     var thickness=1;var font=0;var shadow=false;var topBar=0;var bottomBar=1
@@ -28,6 +29,7 @@ object BannerConfig {
         fun bool(key: String,default: Boolean)=p.getProperty("banner.$key")?.toBooleanStrictOrNull() ?: default
         fun int(key: String,default: Int,min: Int,max: Int)=p.getProperty("banner.$key")?.toIntOrNull()?.coerceIn(min,max) ?: default
         enabled=bool("enabled",true)
+        keepHideyhoUntilCollected = BannerKind.HIDEYHO_LOCATION.availableInEdition && bool("keepHideyhoUntilCollected", false)
         maxWinMusic = bool("maxWinMusic", false)
         background=bool("background",true);color=SafariEspConfig.validColor(p.getProperty("banner.color"),"0:155:18:25:37")
         gradient=int("gradient",2,0,2);tint=bool("tint",true);border=bool("border",true);thickness=int("thickness",1,1,4)
@@ -49,6 +51,8 @@ object BannerConfig {
         }
     }
     fun save(p: Properties) {
+        if (BannerKind.HIDEYHO_LOCATION.availableInEdition)
+            p.setProperty("banner.keepHideyhoUntilCollected", keepHideyhoUntilCollected.toString())
         p.setProperty("banner.maxWinMusic", maxWinMusic.toString())
         listOf("enabled" to enabled,"background" to background,"color" to color,"gradient" to gradient,"tint" to tint,"border" to border,"thickness" to thickness,"font" to font,
             "shadow" to shadow,"topBar" to topBar,"bottomBar" to bottomBar,"biomeBorders" to biomeBorders,"localEncounters" to localEncounters).forEach { (key,value) -> p.setProperty("banner.$key",value.toString()) }

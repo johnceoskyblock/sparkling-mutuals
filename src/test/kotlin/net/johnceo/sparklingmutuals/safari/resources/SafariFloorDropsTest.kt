@@ -1,10 +1,40 @@
 package net.johnceo.sparklingmutuals.safari.resources
 
+import net.johnceo.sparklingmutuals.config.WithOptionalSparklingChecks
 import net.johnceo.sparklingmutuals.safari.SafariBiome
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class SafariFloorDropsTest {
+    @Test fun `starting coin immediately hides remaining coins in Unique`() {
+        val state = FloorDropState()
+        val party = net.johnceo.sparklingmutuals.safari.PartySparklingState()
+        val mode = net.johnceo.sparklingmutuals.safari.SafariMode.UNIQUE
+        assertTrue(state.needed(FloorDropType.COIN, mode, party))
+        assertFalse(state.needed(FloorDropType.COIN, mode, party, gimmiegoldCaptured = true))
+        state.startingGrant(FloorDropType.COIN)
+        assertFalse(state.needed(FloorDropType.COIN, mode, party))
+        state.reset()
+        assertTrue(state.needed(FloorDropType.COIN, mode, party))
+    }
+
+    @WithOptionalSparklingChecks
+    @Test fun `unique coin markers stop after one pickup only when everyone has Gimmiegold`() {
+        val state = FloorDropState()
+        val party = net.johnceo.sparklingmutuals.safari.PartySparklingState()
+        val mode = net.johnceo.sparklingmutuals.safari.SafariMode.UNIQUE
+        val roster = setOf("a", "b")
+        party.select(roster)
+        assertTrue(party.accept(roster, roster.associateWith { setOf("Gimmiegold") }))
+        assertTrue(state.needed(FloorDropType.COIN, mode, party))
+        state.record("FLOOR DROP! Shining Coin", SafariBiome.HAUNTED)
+        assertFalse(state.needed(FloorDropType.COIN, mode, party))
+        assertTrue(party.accept(roster, mapOf("a" to setOf("Gimmiegold"), "b" to emptySet())))
+        assertTrue(state.needed(FloorDropType.COIN, mode, party))
+        party.reset()
+        assertTrue(state.needed(FloorDropType.COIN, mode, party))
+    }
+
     @Test fun `cavern full clear waits for held gems while unique follows pickups`() {
         val state = FloorDropState()
         state.visit(SafariBiome.CAVERN)

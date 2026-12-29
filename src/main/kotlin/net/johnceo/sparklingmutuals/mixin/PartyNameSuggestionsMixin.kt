@@ -8,7 +8,11 @@ import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import net.johnceo.sparklingmutuals.commands.PartyNameSuggestions
 import net.minecraft.client.gui.components.CommandSuggestions
+//? if >=26.4 {
+/*import net.minecraft.commands.SuggestionBox
+*///? } else {
 import net.minecraft.client.multiplayer.ClientSuggestionProvider
+//? }
 import org.spongepowered.asm.mixin.Mixin
 import org.spongepowered.asm.mixin.injection.At
 import java.util.concurrent.CompletableFuture
@@ -16,14 +20,27 @@ import java.util.concurrent.CompletableFuture
 /** Keep vanilla's suggestion UI and Tab cycling, replacing only known mod command name arguments. */
 @Mixin(CommandSuggestions::class)
 class PartyNameSuggestionsMixin {
+    //? if >=26.4 {
+    /*@WrapOperation(method = ["updateCommandInfo"], at = [At(value = "INVOKE",
+        target = "Lnet/minecraft/commands/SuggestionBox\$Result;computeSuggestions(I)Ljava/util/concurrent/CompletableFuture;")])
+    private fun partyCommand(result: SuggestionBox.Result, cursor: Int,
+        original: Operation<CompletableFuture<Suggestions>>): CompletableFuture<Suggestions> =
+        PartyNameSuggestions.chat(result.parseResults().reader.string, cursor) ?: original.call(result, cursor)
+    *///? } else {
     @WrapOperation(method = ["updateCommandInfo"], at = [At(value = "INVOKE",
         target = "Lcom/mojang/brigadier/CommandDispatcher;getCompletionSuggestions(Lcom/mojang/brigadier/ParseResults;I)Ljava/util/concurrent/CompletableFuture;")])
     private fun partyCommand(dispatcher: CommandDispatcher<ClientSuggestionProvider>, parse: ParseResults<ClientSuggestionProvider>,
         cursor: Int, original: Operation<CompletableFuture<Suggestions>>): CompletableFuture<Suggestions> =
         PartyNameSuggestions.chat(parse.reader.string, cursor) ?: original.call(dispatcher, parse, cursor)
+    //? }
 
+    //? if >=26.4 {
+    /*@WrapOperation(method = ["updateCommandInfo"], at = [At(value = "INVOKE",
+        target = "Lnet/minecraft/commands/suggestions/SuggestionContext;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;")])
+    *///? } else {
     @WrapOperation(method = ["updateCommandInfo"], at = [At(value = "INVOKE",
         target = "Lnet/minecraft/commands/SharedSuggestionProvider;suggest(Ljava/lang/Iterable;Lcom/mojang/brigadier/suggestion/SuggestionsBuilder;)Ljava/util/concurrent/CompletableFuture;")])
+    //? }
     private fun partyChat(candidates: Iterable<String>, builder: SuggestionsBuilder,
         original: Operation<CompletableFuture<Suggestions>>): CompletableFuture<Suggestions> =
         PartyNameSuggestions.chat(builder.input, builder.input.length) ?: original.call(candidates, builder)

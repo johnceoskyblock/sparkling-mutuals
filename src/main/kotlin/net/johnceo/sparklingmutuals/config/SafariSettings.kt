@@ -135,7 +135,7 @@ class SafariSettings {
         @JvmField @ConfigOption(name = "Safari Party Finder", desc = "Browse or list Safari parties. Automatically invites and accepts only active finder requests.")
         @ConfigEditorButton(buttonText = "Open finder")
         val partyFinder = Runnable { net.johnceo.sparklingmutuals.partyfinder.PartyFinderScreen.open() }
-        @JvmField @ConfigOption(name = "Show joining player\u0027s Safari card", desc = "Show /sparkling information locally for joining players in a finder party. Does not post to party chat.")
+        @JvmField @ConfigOption(name = "Show party join lookup buttons", desc = "Show clickable Tickets and Unique Sparklings buttons when a player joins your party. Results appear in your chat.")
         @ConfigEditorBoolean var showJoinCards = ConfigManager.finderJoinCards
         @JvmField @ConfigOption(name = "Biome Hotspot Preferences", desc = "Rank the biomes to break ties between players with the same hotspot and win count.")
         @ConfigEditorButton(buttonText = "Edit priorities")
@@ -143,6 +143,8 @@ class SafariSettings {
             val client = Minecraft.getInstance()
             (client.smScreen as? SafariConfigScreen)?.let { client.smSetScreen(HotspotPreferencesScreen(it)) }
         }
+        @JvmField @ConfigOption(name = "Announce all Hotspot assignments in party chat", desc = "As party leader, send each finalized assignment in party chat, including your own and other mod users.")
+        @ConfigEditorBoolean var announceAllHotspotAssignments = ConfigManager.announceAllHotspotAssignments
         @JvmField @ConfigOption(name = "Announce biome completion", desc = "Send fd, cd, id or hd in party chat when a biome is complete. Completion still syncs when this is off.")
         @ConfigEditorBoolean var biomeReports = ConfigManager.autoBiomeReports
         @JvmField @ConfigOption(name = "Announce starting quest items", desc = "Tell the party which quest items you started with and remind you to use them.")
@@ -378,6 +380,8 @@ class SafariSettings {
         @ConfigEditorBoolean var recatch = ConfigManager.recatchWaypoint
         @JvmField @ConfigOption(name = "Left-click to leave Gazer beds", desc = "Left-click the sleep screen in Haunted to get out of bed.")
         @ConfigEditorBoolean var gazerBed = ConfigManager.leftClickGazerBed
+        @JvmField @ConfigOption(name = "Auto leave Gazer beds", desc = "Get out automatically once you enter a bed in Haunted during a Safari.")
+        @ConfigEditorBoolean var autoLeaveGazerBed = ConfigManager.autoLeaveGazerBed
         @JvmField @ConfigOption(name = "Doomspiral throw timer", desc = "Show when to throw a capsule while within 10 blocks of Doomspiral.")
         @ConfigEditorBoolean var doomTimer = ConfigManager.doomspiralThrowTimer
         @JvmField @ConfigOption(name = "Doomspiral emergence delay (ticks)", desc = "Time from the spawn cue until Doomspiral can be caught.")
@@ -502,6 +506,7 @@ class SafariSettings {
         @JvmField @ConfigOption(name = "Run progress", desc = "Track overall and per-biome completion, time and profit.") @Accordion val progressHud=ProgressHudOptions()
         @JvmField @ConfigOption(name = "Safari splits", desc = "Show when each biome was completed in Unique and Full Clear runs.") @Accordion val splitsHud=SplitsHudOptions()
         @JvmField @ConfigOption(name = "Missing critters", desc = "Show critters still needed for the current mode.") @Accordion val missingHud=HudOptions(ConfigManager.missingPanel,"missing")
+        @JvmField @ConfigOption(name = "Armadillo Locator", desc = "Show detected Armadillo spots in the Cavern.") @Accordion val armadilloHud=ArmadilloHudOptions()
         @JvmField @ConfigOption(name = "Profitable critters", desc = "Show the current biome's ten most profitable critters and captures remaining. Unique and Sparkling modes only.") @Accordion val profitableHud=HudOptions(ConfigManager.profitableChecklist,"profitable")
         @JvmField @ConfigOption(name = "Lake cleared alert", desc = "Catch one Tepid, Nozzlenose and Mantis Shrimp in Unique or Sparkling mode. In Full Clear, catch them all.") @Accordion val lakeClearedHud=HudOptions(ConfigManager.lakeClearAlert,"lake_cleared")
         @JvmField @ConfigOption(name = "Biome objectives", desc = "Track food, nests, mounds and other remaining biome tasks.") @Accordion val objectivesHud=ObjectivesHudOptions()
@@ -514,6 +519,10 @@ class SafariSettings {
         var objectives get()=objectivesHud.enabled;set(value) { objectivesHud.enabled=value }
         var captures get()=capturesHud.enabled;set(value) { capturesHud.enabled=value }
         var contestTimer get()=contestHud.enabled;set(value) { contestHud.enabled=value }
+    }
+    class ArmadilloHudOptions : HudOptions(ConfigManager.armadilloFullClear, "armadillos") {
+        @JvmField @ConfigOption(name = "Show in Unique", desc = "Show the locator in the Cavern during Unique runs.")
+        @ConfigEditorBoolean var unique = ConfigManager.armadilloUnique
     }
     open class HudOptions(initial: Boolean,id: String) {
         @JvmField @ConfigOption(name="Enabled",desc="") @ConfigEditorBoolean var enabled=initial
@@ -608,7 +617,11 @@ class SafariSettings {
             7 -> { apply(); saveSound()
                 Identifier.tryParse(ContestConfig.contestSound)?.let { id ->
                     net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.getOptional(id).orElse(null)?.let { sound ->
+                        //? if >=26.4 {
+                        /*client.soundManager.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound),1f,ContestConfig.contestSoundVolume/100f))
+                        *///? } else {
                         client.soundManager.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound,1f,ContestConfig.contestSoundVolume/100f))
+                        //? }
                     }
                 }
             }
@@ -708,16 +721,17 @@ class SafariSettings {
             ConfigManager::autoParty to warp.autoParty, ConfigManager::autoPartyOnlineOnly to warp.autoPartyOnlineOnly, ConfigManager::autoBiomeReports to party.biomeReports,
             ConfigManager::uniqueHideCritterEsp to modes.unique.hideCritters, ConfigManager::uniqueHideFloorDropEsp to modes.unique.hideDrops,
             ConfigManager::fullClearHideCritterEsp to modes.fullClear.hideCritters, ConfigManager::fullClearHideFloorDropEsp to modes.fullClear.hideDrops,
-            ConfigManager::sparklingHideCritterEsp to modes.sparkling.hideCritters, ConfigManager::sparklingHideFloorDropEsp to modes.sparkling.hideDrops, ConfigManager::announceStartingItems to party.startingItems, ConfigManager::huntingBoxValue to skyblock.helpers.huntingBoxValue, ConfigManager::shardSaleGuidance to skyblock.helpers.shardSaleGuidance, ConfigManager::skillOverflow to skyblock.helpers.skillOverflow, ConfigManager::skillOverflowChat to skyblock.helpers.skillOverflowChat, ConfigManager::skillOverflowNumbers to skyblock.helpers.skillOverflowNumbers, ConfigManager::estimatedItemValue to skyblock.helpers.estimatedItemValue, ConfigManager::estimatedChestValue to skyblock.helpers.estimatedChestValue, ConfigManager::phantomleafSolver to skyblock.helpers.phantomleafSolver, ConfigManager::highlightTeammates to safari.highlightTeammates, ConfigManager::showTeammateNames to safari.showTeammateNames, ConfigManager::profitableShardEsp to modes.unique.profitable, ConfigManager::sparklingProfitableShardEsp to modes.sparkling.profitable, ConfigManager::partyCommandsEnabled to party.enabled, ConfigManager::finderJoinCards to party.showJoinCards, ConfigManager::downtimeCommand to party.downtime, ConfigManager::useCloudApi to api.cloud, ConfigManager::hideHauntedPaintings to safari.paintings,
+            ConfigManager::sparklingHideCritterEsp to modes.sparkling.hideCritters, ConfigManager::sparklingHideFloorDropEsp to modes.sparkling.hideDrops, ConfigManager::announceStartingItems to party.startingItems, ConfigManager::huntingBoxValue to skyblock.helpers.huntingBoxValue, ConfigManager::shardSaleGuidance to skyblock.helpers.shardSaleGuidance, ConfigManager::skillOverflow to skyblock.helpers.skillOverflow, ConfigManager::skillOverflowChat to skyblock.helpers.skillOverflowChat, ConfigManager::skillOverflowNumbers to skyblock.helpers.skillOverflowNumbers, ConfigManager::estimatedItemValue to skyblock.helpers.estimatedItemValue, ConfigManager::estimatedChestValue to skyblock.helpers.estimatedChestValue, ConfigManager::phantomleafSolver to skyblock.helpers.phantomleafSolver, ConfigManager::highlightTeammates to safari.highlightTeammates, ConfigManager::showTeammateNames to safari.showTeammateNames, ConfigManager::profitableShardEsp to modes.unique.profitable, ConfigManager::sparklingProfitableShardEsp to modes.sparkling.profitable, ConfigManager::partyCommandsEnabled to party.enabled, ConfigManager::finderJoinCards to party.showJoinCards, ConfigManager::announceAllHotspotAssignments to party.announceAllHotspotAssignments, ConfigManager::downtimeCommand to party.downtime, ConfigManager::useCloudApi to api.cloud, ConfigManager::hideHauntedPaintings to safari.paintings,
             ConfigManager::shinyDetection to safari.shiny, ConfigManager::hideyhoAutoAccept to safari.hideyhoAutoAccept, ConfigManager::autoSelectSafariTicket to safari.autoSelectTicket,
             ConfigManager::progressHud to tracking.progress, ConfigManager::splitsHud to tracking.splitsHud.enabled, ConfigManager::progressProfit to tracking.progressHud.profit, ConfigManager::progressHotspot to tracking.progressHud.hotspot, ConfigManager::hotspotShowAllPlayers to tracking.hotspotHud.showAllPlayers, ConfigManager::catchCountPanel to tracking.captures,
             ConfigManager::experimentalCapsulePath to safari.experimentalCapsulePath,
             ConfigManager::gemzieGemAutoSelect to safari.gemzieGemAutoSelect,
             ConfigManager::showCapsuleGuideThroughTerrain to safari.showCapsuleGuideThroughTerrain,
-            ConfigManager::profitableChecklist to tracking.profitableHud.enabled, ConfigManager::lakeClearAlert to tracking.lakeClearedHud.enabled, ConfigManager::missingPanel to tracking.missing, ConfigManager::biomeObjectives to tracking.objectives,
+            ConfigManager::profitableChecklist to tracking.profitableHud.enabled, ConfigManager::armadilloFullClear to tracking.armadilloHud.enabled, ConfigManager::armadilloUnique to tracking.armadilloHud.unique, ConfigManager::lakeClearAlert to tracking.lakeClearedHud.enabled, ConfigManager::missingPanel to tracking.missing, ConfigManager::biomeObjectives to tracking.objectives,
             ConfigManager::removeIcyFrost to safari.visibility.icyFrost,
             ConfigManager::recatchWaypoint to safari.capture.recatch,
             ConfigManager::leftClickGazerBed to safari.capture.gazerBed,
+            ConfigManager::autoLeaveGazerBed to safari.capture.autoLeaveGazerBed,
             ConfigManager::removeDarkness to safari.darkness,
             ConfigManager::clearWater to safari.visibility.clearWater,
             ConfigManager::sparklingAlert to safari.alert, ConfigManager::sparklingPartyAnnouncer to safari.announce,
@@ -736,7 +750,7 @@ class SafariSettings {
         val espChanged = listOf(espGeneral.apply(),esp.apply()).any {it}
         val modWideCrittersChanged = modWideCritters.apply(SafariEspConfig.modWideToggles)
         val profitableCrittersChanged = profitableCritters.apply(SafariEspConfig.profitableToggles)
-        val hudAppearanceChanged = listOf(safari.entryCooldown.appearance,tracking.profitableHud.appearance,tracking.lakeClearedHud.appearance,
+        val hudAppearanceChanged = listOf(safari.entryCooldown.appearance,tracking.profitableHud.appearance,tracking.armadilloHud.appearance,tracking.lakeClearedHud.appearance,
             skyblock.helpers.ubiksCubeTimer.appearance).map {it.apply()}.any {it}
         val customizationChanged = customization.apply() || hudAppearanceChanged
         val distance = ConfigManager.validCapsuleDistance(safari.capsuleHideDistance)

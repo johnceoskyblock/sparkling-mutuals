@@ -78,6 +78,10 @@ object SafariLookup {
             "${command.ign}: Basic (${tickets["basic"]}), Economy (${tickets["economy"]}), " +
                 "Premium (${tickets["premium"]}), First-Class (${tickets["first_class"]}), Total (${tickets.values.sum()})"
         }
+        PartyCommandKind.WEIGHT -> {
+            val profile = HypixelApi.getSafariProfile(HypixelApi.getPlayerUuid(command.ign))
+            command.failureResult(formatSafariWeight(profile.safariWeight))
+        }
         PartyCommandKind.CAPTURES, PartyCommandKind.SPARKLING -> {
             val uuid = HypixelApi.getPlayerUuid(command.ign)
             val profile = HypixelApi.getSafariProfile(uuid, fresh = command.kind == PartyCommandKind.CAPTURES)
@@ -85,6 +89,9 @@ object SafariLookup {
             else SafariCaptureReply.party(command.ign, profile)
         }
     }
+
+    internal fun formatSafariWeight(weight: Double?): String =
+        weight?.let { "%,.2f".format(java.util.Locale.US, it) } ?: "Unavailable"
 
     private fun pbReply(command: PartyCommand, localName: String): String {
         val bests = ConfigManager.personalBests

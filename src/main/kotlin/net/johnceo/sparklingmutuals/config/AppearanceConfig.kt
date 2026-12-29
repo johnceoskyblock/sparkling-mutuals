@@ -40,7 +40,7 @@ object AppearanceConfig {
     var hudTextShadow = true
     var pixelAlignedHuds = false
     fun color(rgb: Int) = "0:255:${rgb shr 16 and 255}:${rgb shr 8 and 255}:${rgb and 255}"
-    val panels = listOf("hotspot", "miria", "progress", "splits", "profitable", "lake_cleared", "missing", "objectives", "captures", "sparklings", "alert", "gems", "bird_food", "incense", "coins", "warp", "run_complete", "doom_throw", "entry_cooldown", "developer", "shard_guidance", "hunting_box_value", "ubiks_cube")
+    val panels = listOf("hotspot", "miria", "progress", "splits", "armadillos", "profitable", "lake_cleared", "missing", "objectives", "captures", "sparklings", "alert", "gems", "bird_food", "incense", "coins", "warp", "run_complete", "doom_throw", "entry_cooldown", "developer", "shard_guidance", "hunting_box_value", "ubiks_cube")
         .filter { it != "warp" || !SafariSettings.standardEdition }.associateWith { PanelStyle() }
     var runCompleteColor = color(0x55FF55)
     var selectedHex = "#FFD700"
@@ -63,7 +63,7 @@ object AppearanceConfig {
         panels.forEach { (id, style) ->
             // Seed the new panel from the existing Missing style, then save/edit it independently.
             fun saved(key: String) = properties.getProperty("appearance.$id.$key")
-                ?: if (id in setOf("objectives", "profitable", "lake_cleared")) properties.getProperty("appearance.missing.$key") else null
+                ?: if (id in setOf("objectives", "profitable", "lake_cleared", "armadillos")) properties.getProperty("appearance.missing.$key") else null
             style.headerText=properties.getProperty("appearance.$id.headerText").orEmpty().replace(Regex("[\\p{Cc}\\p{Cf}]"),"").take(64)
             listOf("header" to style.header,"labels" to style.labels,"values" to style.values).forEach {(name,text)->
                 text.enabled=properties.getProperty("appearance.$id.text.$name.enabled")?.toBooleanStrictOrNull() ?: false

@@ -55,6 +55,7 @@ internal class PartySyncTransport(
         require(origin.scheme=="https" && origin.host!=null && generation.isNotBlank() && nonce.isNotBlank())
         pendingExpansion=null
         close(false);token="";tokenOwner="";tokenUntil=0;retryAt=0;failures=0
+        primaryRateLimited=false
         authEndpoint=origin.resolve("/v1/auth/uuid/session")
         syncEndpoint=URI("wss",null,origin.host,origin.port,"/v1/sync",null,null)
         if (!backup || routingGeneration != generation) visit.changeAuthority()
@@ -65,6 +66,7 @@ internal class PartySyncTransport(
         if(completionOnly && routingGeneration==generation && visitNonce==nonce && authEndpoint==origin.resolve("/v1/auth/uuid/session")) return
         pendingExpansion=null
         close(false); token=""; tokenOwner=""; tokenUntil=0; retryAt=0; failures=0
+        primaryRateLimited=false
         authEndpoint=origin.resolve("/v1/auth/uuid/session")
         syncEndpoint=URI("wss",null,origin.host,origin.port,"/v1/completion-sync",null,null)
         routingGeneration=generation;visitNonce=nonce;completionOnly=true;backup=false
@@ -84,10 +86,14 @@ internal class PartySyncTransport(
     @Volatile private var generation=0L
     @Volatile private var socket: WebSocket?=null
     @Volatile private var connecting=false
+    // Keep this through the retry itself, even after Retry-After elapses.
+    @Volatile var primaryRateLimited=false
+        private set
     @Volatile private var retryAt=0L
     private var context: Context?=null
     @Volatile var ready=false; private set
     var hotspotCapability=false; private set
+    var hotspotAnnouncerCapability=false; private set
     var hotspotPreferencesCapability=false; private set
     var cachedHotspotPreference: List<SafariBiome>?=null; private set
     var biomeCapability=false; private set
@@ -159,7 +165,7 @@ internal class PartySyncTransport(
                     }
                 }
                 if(!expand(next,now)) { close(false);context=next;retryAt=0 }
-            } else { close(false); context=next; retryAt=0; failures=0 }
+            } else { close(false); context=next; if(!primaryRateLimited) { retryAt=0; failures=0 } }
         }
         drainIncoming()
         val current=socket
@@ -241,8 +247,9 @@ internal class PartySyncTransport(
                     visitEndedCapability="visit-ended-v1" in features
                     efficient=runCapability && "efficient-transport-v1" in features
                     renewAt=openedAt+485_000
-                    mapping=map; welcomed=true; ready=!runCapability; failures=0
+                    primaryRateLimited=false; mapping=map; welcomed=true; ready=!runCapability; failures=0
                     hotspotCapability="hotspots-v1" in features; biomeCapability="biome-reports-v1" in features
+                    hotspotAnnouncerCapability=hotspotCapability && PartySyncProtocol.HOTSPOT_ANNOUNCER in features
                     hotspotPreferencesCapability=hotspotCapability && PartySyncProtocol.HOTSPOT_PREFERENCES in features
                     cachedHotspotPreference=if(hotspotPreferencesCapability) PartySyncProtocol.hotspotPreference(root.get("hotspotPreference")) else null
                     critterCapability="critter-completion-v1" in features
@@ -378,6 +385,7 @@ internal class PartySyncTransport(
         while(cause is CompletionException && cause.cause!=null) cause=cause.cause
         val response=(cause as? WebSocketHandshakeException)?.response
         val status=response?.statusCode() ?: (cause as? Admission)?.status
+        primaryRateLimited=!backup && !completionOnly && status==429
         if(status==426 && response?.headers()?.firstValue("x-safari-sync-update-required")?.orElse("")?.equals("true",true)==true)
             updateRequired=true
         failureReason=if(response!=null)reason(response.statusCode(),response.headers()) else (cause as? Admission)?.reason
@@ -466,7 +474,7 @@ internal class PartySyncTransport(
             PartySyncProtocol.envelope(leaveSequence,"H",if(runCapability)
                 visit.operation(leavePayload) else leavePayload) else null
         generation++; ready=false; welcomed=false; connecting=false; hotspotCapability=false; biomeCapability=false; critterCapability=false; runCapability=false; roomSparklings=false; socket=null
-        hotspotPreferencesCapability=false; cachedHotspotPreference=null
+        hotspotAnnouncerCapability=false; hotspotPreferencesCapability=false; cachedHotspotPreference=null
         visit.disconnected(); replay.clear(); clearEfficient()
         incoming.clear(); mapping=emptyMap(); sent.clear(); context=null
         if(old!=null) pending.handle { _,_ -> null }.thenCompose {

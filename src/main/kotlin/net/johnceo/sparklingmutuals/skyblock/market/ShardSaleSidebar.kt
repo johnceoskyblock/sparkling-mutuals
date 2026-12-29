@@ -28,6 +28,34 @@ internal object ShardSaleSidebar {
         registered=true
         ScreenEvents.AFTER_INIT.register {_,screen,_,_->
             if(screen is AbstractContainerScreen<*> && HuntingBoxShardParsing.isBox(screen.title.string)) {
+                val frame=screen as? ShardSaleScreenBounds
+                if(frame!=null && SkyblockSidebar.inSkyblock(Minecraft.getInstance())) {
+                    val x=frame.sparklingMutualsShardPanelLeft()
+                    val y=frame.sparklingMutualsShardPanelTop()
+                    net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(
+                        net.johnceo.sparklingmutuals.config.ThemedButton.builder(Component.literal("Fusion Planner")) {
+                            val client=Minecraft.getInstance()
+                            val mouse=client.mouseHandler
+                            //? if >=26.4 {
+                            /*val xBefore=mouse.getScaledXPos(client.window)*client.window.screenWidth/client.window.guiScaledWidth
+                            val yBefore=mouse.getScaledYPos(client.window)*client.window.screenHeight/client.window.guiScaledHeight
+                            *///? } else {
+                            val xBefore=mouse.xpos()
+                            val yBefore=mouse.ypos()
+                            //? }
+                            client.player?.closeContainer()
+                            FusionScreen.open()
+                            // Closing a container briefly grabs the mouse and resets it to the center.
+                            if(client.smScreen is FusionScreen && client.isWindowActive && !mouse.isMouseGrabbed) {
+                                //? if >=26.3 {
+                                /*com.mojang.blaze3d.platform.InputConstants.releaseMouse(client.window,xBefore,yBefore)
+                                mouse.resyncMousePosition()
+                                *///? } else {
+                                com.mojang.blaze3d.platform.InputConstants.grabOrReleaseMouse(client.window,com.mojang.blaze3d.platform.InputConstants.CURSOR_NORMAL,xBefore,yBefore)
+                                //? }
+                            }
+                        }.bounds(if(x>=104)x-102 else x+36,if(x>=104)y else (y-19).coerceAtLeast(0),100,18).build())
+                }
                 ScreenMouseEvents.allowMouseScroll(screen).register {current,mx,my,_,vertical->
                     val box=current as? AbstractContainerScreen<*>
                     if(box==null || !visible(box) || vertical==0.0)true

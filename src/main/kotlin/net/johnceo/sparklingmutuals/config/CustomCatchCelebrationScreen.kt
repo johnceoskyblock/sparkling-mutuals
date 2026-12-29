@@ -214,7 +214,12 @@ internal class CustomCatchCelebrationScreen(private val parent: SafariConfigScre
         addRenderableWidget(builder.build())
     }
 
+    //? if >=26.4 {
+    /*override fun extractRenderState(g: GuiGraphicsExtractor) {
+        val mx = g.mouseX(); val my = g.mouseY(); val delta = g.partialTicks()
+    *///? } else {
     override fun extractRenderState(g: GuiGraphicsExtractor, mx: Int, my: Int, delta: Float) {
+    //? }
         g.fill(0, 0, width, height, SettingsPalette.background)
         g.fill(x, top, x + w, bottom, SettingsPalette.surface)
         g.outline(x, top, w, bottom - top, SettingsPalette.border)
@@ -223,7 +228,11 @@ internal class CustomCatchCelebrationScreen(private val parent: SafariConfigScre
         val message = status.ifBlank { "Save & use applies the draft and its presets." }
         g.text(HudFonts.font, HudFonts.font.plainSubstrByWidth(message, (w - 20).coerceAtLeast(1)),
             x + 10, bottom - 42, SettingsPalette.muted, false)
+        //? if >=26.4 {
+        /*super.extractRenderState(g)
+        *///? } else {
         super.extractRenderState(g, mx, my, delta)
+        //? }
     }
 
     override fun onClose() = minecraft.smSetScreen(parent)

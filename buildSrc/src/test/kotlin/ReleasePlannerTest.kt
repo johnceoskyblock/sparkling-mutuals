@@ -32,6 +32,6 @@ class ReleasePlannerTest {
     }
 }
 
-internal fun releaseFiles(): List<VerifiedJar> = listOf("26.2","26.3").map {
+internal fun releaseFiles(): List<VerifiedJar> = listOf("26.2","26.3","26.4").map {
     VerifiedJar(Path.of(Edition.FULL.jarName("3.3.0", it)), it, "3.3.0", 123, "a".repeat(64))
 }

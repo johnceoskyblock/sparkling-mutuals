@@ -93,7 +93,9 @@ function global:gh {
             $version = $r.tag_name.Substring(1)
             $baseUrl = "https://github.com/johnceoskyblock/sparkling-mutuals/releases/download/$($r.tag_name)"
             $hash = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
-            $jars = @(foreach ($minecraft in @('26.2','26.3')) {
+            $targets = @('26.2','26.3')
+            if ($s.Editions) { $targets += '26.4' }
+            $jars = @(foreach ($minecraft in $targets) {
                 if ($s.Editions) {
                     @{name="sparkling-mutuals-$version+mc$minecraft.jar"; minecraft=$minecraft; size=3; sha256=$hash}
                 }
@@ -333,18 +335,18 @@ try {
         $notes = Join-Path $fixtures 'notes.txt'
         Expect-Failure { & $ship -RepositoryPath $work -Message 'Bad release' -Version 4.3.10 -NotesFile $notes } 'exactly the two expected'
     }
-    Test 'Consolidated release verifies six JARs and manifest at the merged tag' {
+    Test 'Consolidated release verifies nine JARs and manifest at the merged tag' {
         $work = New-Fixture
         $global:ShipMock.Editions = $true
         Add-Content -LiteralPath (Join-Path $work 'gradle.properties') -Value 'release_artifact_layout=editions'
         $notes = Join-Path $fixtures 'notes.txt'
         & $ship -RepositoryPath $work -Message 'Consolidated release' -Version 4.3.10 -NotesFile $notes
-        Assert ($global:ShipMock.Release.assets.Count -eq 7) 'Wrong number of public assets'
+        Assert ($global:ShipMock.Release.assets.Count -eq 10) 'Wrong number of public assets'
         $assets = @($global:ShipMock.Release.assets)
         $standard = @($assets | Where-Object name -match '^sparkling-mutuals-4\.3\.10\+mc')
-        Assert ($standard.Count -eq 2) 'Standard JARs were not included'
-        Expect-Failure { Assert-ShipAssets @($assets | Where-Object { $_.name -ne $standard[0].name }) '4.3.10' 'editions' } 'exactly the six expected'
-        Expect-Failure { Assert-ShipAssets @($assets + $standard[0]) '4.3.10' 'editions' } 'exactly the six expected'
+        Assert ($standard.Count -eq 3) 'Standard JARs were not included'
+        Expect-Failure { Assert-ShipAssets @($assets | Where-Object { $_.name -ne $standard[0].name }) '4.3.10' 'editions' } 'exactly the nine expected'
+        Expect-Failure { Assert-ShipAssets @($assets + $standard[0]) '4.3.10' 'editions' } 'exactly the nine expected'
         Assert ((Invoke-ShipNative git @('--git-dir',$global:ShipMock.Bare,'rev-parse','v4.3.10')) -eq $global:ShipMock.Merged) 'Tagged unmerged commit'
     }
     Test 'Consolidated release rejects a published manifest with the wrong JAR hash' {
@@ -355,7 +357,7 @@ try {
         $notes = Join-Path $fixtures 'notes.txt'
         Expect-Failure { & $ship -RepositoryPath $work -Message 'Bad manifest' -Version 4.3.10 -NotesFile $notes } 'public manifest disagrees'
     }
-    Test 'Beta release verifies all six JARs and the manifest without changing latest stable' {
+    Test 'Beta release verifies all nine JARs and the manifest without changing latest stable' {
         $work = New-Fixture
         $global:ShipMock.Editions = $true
         Add-Content -LiteralPath (Join-Path $work 'gradle.properties') -Value 'release_artifact_layout=editions'
@@ -363,7 +365,7 @@ try {
         [IO.File]::WriteAllText($notes,'Experimental Finder; live backend deployment pending.')
         & $ship -RepositoryPath $work -Message 'Beta fixture' -Version '4.3.10-beta.1' -NotesFile $notes
         Assert ($global:ShipMock.DraftPayload.prerelease -and $global:ShipMock.DraftPayload.make_latest -ceq 'false') 'Beta draft could replace stable'
-        Assert ($global:ShipMock.Release.prerelease -and $global:ShipMock.Release.assets.Count -eq 7) 'Beta assets/classification not verified'
+        Assert ($global:ShipMock.Release.prerelease -and $global:ShipMock.Release.assets.Count -eq 10) 'Beta assets/classification not verified'
         Assert ((Invoke-ShipNative git @('--git-dir',$global:ShipMock.Bare,'rev-parse','v4.3.10-beta.1')) -eq $global:ShipMock.Merged) 'Beta tagged an unmerged commit'
     }
     Test 'Beta release rejects a published stable classification' {

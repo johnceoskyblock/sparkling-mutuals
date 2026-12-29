@@ -14,13 +14,13 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionException
 import java.util.concurrent.ThreadLocalRandom
 
-/** Deliberately independent of sockets: only usable room state resets the failure window. */
+/** Deliberately independent of sockets: rate limiting interrupts the continuous outage window. */
 internal class PartySyncRoutePolicy(val nonce: String) {
     var provider="primary"; private set
     var generation: String?=null; private set
     var pending=false; private set
     private var unavailableSince: Long?=null
-    fun observe(usable: Boolean,now: Long) { if(usable)unavailableSince=null else if(unavailableSince==null)unavailableSince=now }
+    fun observe(usable: Boolean,now: Long) { if(usable){ unavailableSince=null; pending=false } else if(unavailableSince==null)unavailableSince=now }
     fun unusableMillis(now: Long)=(unavailableSince?.let { (now-it).coerceIn(0,86_400_000) } ?: 0)
     fun accept(generation: String,provider: String,nonce: String,admitted: Boolean): Boolean {
         if(nonce!=this.nonce || provider !in setOf("primary","backup") || generation.isBlank() || generation.length>64)return false
@@ -59,10 +59,13 @@ internal class PartySyncRouting(private val origin: URI?=configuredOrigin()) {
     val nonce get()=policy.nonce
     val pending get()=policy.pending
     val backupOrigin get()=origin
-    fun tick(next: PartySyncTransport.Context,now: Long,usable: Boolean,eligible: Boolean): Boolean {
-        policy.observe(usable,now)
+    @JvmOverloads
+    fun tick(next: PartySyncTransport.Context,now: Long,usable: Boolean,eligible: Boolean,
+             primaryRateLimited: Boolean=false): Boolean {
+        val suspendFallback=policy.provider=="primary" && primaryRateLimited
+        policy.observe(usable || suspendFallback,now)
         if(context!=next){revision++;context=next;busy=false;results.clear();nextAt=0}
-        val permitted=eligible && (policy.provider=="backup" || !usable && policy.unusableMillis(now)>=30_000)
+        val permitted=eligible && (policy.provider=="backup" || !suspendFallback && !usable && policy.unusableMillis(now)>=30_000)
         if(!permitted) {
             if(enabled || busy || results.isNotEmpty()) {revision++;results.clear();busy=false;pendingRequest?.cancel(true);pendingRequest=null}
             enabled=false

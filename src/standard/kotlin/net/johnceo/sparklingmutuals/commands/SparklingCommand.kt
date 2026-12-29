@@ -84,6 +84,7 @@ object SparklingCommand {
                         CommandHelp.localLines().forEach { context.source.sendFeedback(LocalChat.component(it)) }; 1
                     })
                     .then(ClientCommands.literal("gui").executes { open { ContestGui() } })
+                    .then(ClientCommands.literal("fusions").executes { open { net.johnceo.sparklingmutuals.skyblock.market.FusionScreen() } })
                     .then(ClientCommands.literal("history")
                         .then(ClientCommands.literal("import")
                             .then(ClientCommands.argument("folder", com.mojang.brigadier.arguments.StringArgumentType.greedyString()).executes {

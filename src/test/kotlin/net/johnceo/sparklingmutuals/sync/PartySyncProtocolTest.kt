@@ -139,6 +139,21 @@ class PartySyncProtocolTest {
         assertFalse(state.hotspots(snapshot(4,"other")))
         assertEquals("visit",state.serverRun)
     }
+    @Test fun `negotiated announcer can differ from the party leader`() {
+        val state = PartySyncState(self, setOf(self, peer))
+        val initial = snapshot().apply { addProperty("leader", peer) }
+        assertTrue(state.hotspots(initial, negotiatedAnnouncer = true))
+        assertFalse(state.canAnnounce(negotiated = true, localIsLeader = false))
+        val selected = initial.deepCopy().apply { addProperty("announcer", self) }
+        assertTrue(state.hotspots(selected, negotiatedAnnouncer = true))
+        assertTrue(state.canAnnounce(negotiated = true, localIsLeader = false))
+        assertFalse(state.canAnnounce(negotiated = false, localIsLeader = false))
+        val foreign = selected.deepCopy().apply { addProperty("announcer", third) }
+        assertFalse(state.hotspots(foreign, negotiatedAnnouncer = true))
+        state.expandedRun("expanded")
+        assertFalse(state.canAnnounce(negotiated = true, localIsLeader = false))
+    }
+
     @Test fun `leader can derive non-mod instructions without backend notifications`() {
         val state=PartySyncState(self,setOf(self,peer,third))
         assertTrue(state.hotspots(snapshot(assignments="\"$self\":\"FOREST\",\"$peer\":\"CAVERN\",\"$third\":\"ICY\"")))

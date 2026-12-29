@@ -14,7 +14,7 @@ class SafariVisibilityHelpTest {
         val reply = CommandHelp.partyReply(SafariMode.UNIQUE)
         assertTrue(reply.startsWith("[SM] Commands: "))
         assertTrue(reply.contains("!dye"))
-        assertTrue(reply.contains("(!missing|!tickets|!captures|!sparkling) [IGN]"))
+        assertTrue(reply.contains("(!missing|!tickets|!captures|!sparkling|!weight) [IGN]"))
         assertTrue(reply.contains("!rates"))
         assertFalse(reply.contains("Local:"))
         assertTrue(reply.contains("!pb <doom|wumpa>"))

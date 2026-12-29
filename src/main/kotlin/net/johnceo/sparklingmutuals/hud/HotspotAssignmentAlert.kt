@@ -115,7 +115,7 @@ object HotspotAssignmentAlert {
             requestAlert(current, target)
         }
         assignments.finalPlan?.let(backend::finalized)
-        instructions.addAll(assignments.notifications(leader,player.name.string))
+        instructions.addAll(assignments.notifications(leader,player.name.string,ConfigManager.announceAllHotspotAssignments))
         if(!leader) instructions.clear()
         if(leader && instructions.isNotEmpty() && now-lastInstructionAt>=500 && client.connection!=null) {
             val (name,biome)=instructions.first()

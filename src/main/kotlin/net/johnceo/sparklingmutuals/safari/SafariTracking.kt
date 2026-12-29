@@ -233,6 +233,14 @@ object SafariTracking {
             ledger.current?.takeIf { it.endedAt == null }?.let { SafariPanels.splits(it, mode).draw(graphics, SafariHud.SPLITS) }
         if (!SafariVisibility.biomePanels(ConfigManager.showWhere, SafariAssist.inSafari, ledger.current != null, SafariAssist.biome)) return
         val biome = SafariAssist.biome ?: return
+        val showArmadillos = when (mode) {
+            SafariMode.FULL_CLEAR -> ConfigManager.armadilloFullClear
+            SafariMode.UNIQUE -> ConfigManager.armadilloUnique
+            SafariMode.SPARKLING -> false
+        }
+        if (biome == SafariBiome.CAVERN && showArmadillos && run != null && run.endedAt == null)
+            net.johnceo.sparklingmutuals.safari.esp.SafariEsp.armadilloPanel(run.count("Scrappy"), mode == SafariMode.FULL_CLEAR)
+                .draw(graphics, SafariHud.ARMADILLOS)
         if (ConfigManager.missingPanel) {
             val missing=SafariPanels.missing(run,biome,unique,BeeNests.unpunchedCount,SafariStructures.nearbyMounds,SafariStructures.walls)
             if(missing.rows.isNotEmpty()) missing.draw(graphics,SafariHud.MISSING)

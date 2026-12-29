@@ -177,11 +177,11 @@ object SafariEspConfig {
             }
         }
         textScale = properties.getProperty("esp.textScale")?.toFloatOrNull() ?: DEFAULT_TEXT_SCALE
+        scrappyFoodColors.keys.forEach { food ->
+            scrappyFoodColors[food] = validColor(properties.getProperty("esp.scrappy.${food.name.lowercase()}.color"), defaultColor(food.defaultRgb))
+        }
         if (includeFullPresentation) {
             scrappyTextScale = properties.getProperty("esp.scrappy.textScale")?.toFloatOrNull() ?: DEFAULT_TEXT_SCALE
-            scrappyFoodColors.keys.forEach { food ->
-                scrappyFoodColors[food] = validColor(properties.getProperty("esp.scrappy.${food.name.lowercase()}.color"), defaultColor(food.defaultRgb))
-            }
             teammateTextScale = properties.getProperty("esp.teammate.textScale")?.toFloatOrNull() ?: textScale
             teammateColor = validColor(properties.getProperty("esp.teammate.color"), defaultColor(0xFF55FF55.toInt()))
             floorTextScales.keys.forEach { type ->
@@ -239,9 +239,9 @@ object SafariEspConfig {
             }
         }
         properties.setProperty("esp.textScale", textScale.toString())
+        scrappyFoodColors.forEach { (food,color) -> properties.setProperty("esp.scrappy.${food.name.lowercase()}.color",color) }
         if (includeFullPresentation) {
             properties.setProperty("esp.scrappy.textScale", scrappyTextScale.toString())
-            scrappyFoodColors.forEach { (food,color) -> properties.setProperty("esp.scrappy.${food.name.lowercase()}.color",color) }
             properties.setProperty("esp.teammate.textScale", teammateTextScale.toString())
             properties.setProperty("esp.teammate.color", teammateColor)
             floorTextScales.forEach { (type, _) ->

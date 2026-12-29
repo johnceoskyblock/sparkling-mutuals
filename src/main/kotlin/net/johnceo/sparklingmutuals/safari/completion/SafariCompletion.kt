@@ -68,6 +68,10 @@ object SafariCompletion {
         if (ConfigManager.runCompleteVolume <= 0) return
         val id = Identifier.tryParse(ConfigManager.runCompleteSound) ?: return
         val sound = BuiltInRegistries.SOUND_EVENT.getOptional(id).orElse(null) ?: return
+        //? if >=26.4 {
+        /*client.soundManager.play(SimpleSoundInstance.forUI(net.minecraft.core.Holder.direct(sound), 1f, ConfigManager.runCompleteVolume.coerceIn(0, 100) / 100f))
+        *///? } else {
         client.soundManager.play(SimpleSoundInstance.forUI(sound, 1f, ConfigManager.runCompleteVolume.coerceIn(0, 100) / 100f))
+        //? }
     }
 }

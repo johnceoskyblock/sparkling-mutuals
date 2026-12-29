@@ -72,7 +72,7 @@ object PartyCommands {
         if (!ConfigManager.partyCommandsEnabled) return
         val now = System.currentTimeMillis()
         val senderUuid = client.connection?.getPlayerInfoIgnoreCase(chat.sender)?.profile?.id?.toString()
-        history.record(chat.body, senderUuid)
+        history.record(chat.body, senderUuid, chat.sender)
         // Keep actual result bodies; a different result for the same command cannot cancel ours.
         val parsed = PartyCommand.fromChat(text) ?: return
         val responderCommand = parsed.command.forResponder(client.player?.name?.string ?: return)
@@ -114,13 +114,16 @@ object PartyCommands {
         client.player?.uuid?.toString()?.let(PartyManager::withLocal) == roster.toSet()
 
     fun onClientTick(client: Minecraft) {
-        if (client.player == null || client.connection == null) { reset(); return }
+        val player = client.player
+        if (player == null || client.connection == null) { reset(); return }
+        val localName = player.name.string
         if (!ConfigManager.partyCommandsEnabled) { cancelPending(); return }
         val now = System.currentTimeMillis()
         if (replies.isNotEmpty()) {
             val reply = replies.first()
             if (reply.mode != SafariFullClear.mode || !stillFor(reply.command, reply.run, reply.world) || !stillUsing(reply.command, reply.provider) ||
                 !sameParty(client, reply.roster) ||
+                history.otherHelpResponder(reply.command, reply.cursor, reply.roster, localName) ||
                 history.alreadyAnswered(reply.command, reply.body, reply.cursor, reply.roster)) replies.removeFirst()
             else if (reply.part == 0 || now - sentReplyAt >= 1500) {
                 replies.removeFirst()
@@ -135,7 +138,8 @@ object PartyCommands {
             val (token, state) = iterator.next()
             if (state.mode != SafariFullClear.mode || !state.request.command.allowed() || !stillFor(state.request.command, state.run, state.world) ||
                 !stillUsing(state.request.command, state.provider) ||
-                state.election.expired(now) || !sameParty(client, state.roster)) {
+                state.election.expired(now) || !sameParty(client, state.roster) ||
+                history.otherHelpResponder(state.request.command, state.chatCursor, state.roster, localName)) {
                 state.task?.cancel(false)
                 iterator.remove(); continue
             }
@@ -149,7 +153,6 @@ object PartyCommands {
             } else if (state.election.shouldStartLookup(now)) {
                 val connection = client.connection
                 val key = state.provider.key
-                val localName = client.player!!.name.string
                 // Run and history commands read client-thread state before any lookup work.
                 val localReply = when {
                     state.request.command.kind == PartyCommandKind.MISSING_RUN -> SafariMissingReply.current(state.request.command.biome, state.run)

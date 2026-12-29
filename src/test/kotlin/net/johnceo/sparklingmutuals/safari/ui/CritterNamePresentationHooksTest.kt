@@ -23,7 +23,9 @@ class CritterNamePresentationHooksTest {
     @Test fun `hunting box hook receives a tooltip list after native item tooltip collection`() {
         val calls=calls("net/minecraft/client/gui/GuiGraphicsExtractor.class","setTooltipForNextFrame","(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V")
         val collect=calls.indexOf("net/minecraft/client/gui/screens/Screen;getTooltipFromItem(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;")
-        //? if >=26.3 {
+        //? if >=26.4 {
+        /*val target="net/minecraft/client/gui/GuiGraphicsExtractor;createTooltipComponents(Ljava/util/List;Ljava/util/Optional;)Ljava/util/List;"
+        *///? } else if >=26.3 {
         /*val target="net/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;Z)V"
         *///? } else {
         val target="net/minecraft/client/gui/GuiGraphicsExtractor;setTooltipForNextFrame(Lnet/minecraft/client/gui/Font;Ljava/util/List;Ljava/util/Optional;IILnet/minecraft/resources/Identifier;)V"

@@ -99,6 +99,7 @@ class HudLayout(private val defaultX: Float, private val defaultY: Float, privat
 enum class SafariHud(private val defaultLabel: String, val layout: HudLayout) {
     PROGRESS("Safari progress", HudLayout(.015f, .22f)), MISSING("Missing critters", HudLayout(.72f, .22f)),
     SPLITS("Safari splits", HudLayout(.18f, .17777778f, .6f, 640f, 360f)),
+    ARMADILLOS("Armadillo Locator", HudLayout(.72f, .46f, .65f,640f,360f)),
     PROFITABLE("Profitable mobs", HudLayout(.72f, .30f, .6f,640f,360f)),
     LAKE_CLEARED("Lake Cleared", HudLayout(.40f, .14f, 1.5f,640f,360f)),
     OBJECTIVES("Biome Objectives", HudLayout(.72f, .62f)),
