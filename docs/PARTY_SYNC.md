@@ -106,6 +106,16 @@ Reference: user-supplied Party Sync v3 Roster and Visit Reference.zip, PARTY_SYN
 
 The mod sends no backup authentication, routing registration/check/leave, or separate completion traffic while the primary is usable. It waits for thirty continuous seconds of primary unavailability before contacting the backup routing service. Recovery invalidates pending backup decisions and prevents a delayed response from switching a recovered client. Once a backup visit is actually adopted, its existing renewal/routing continuity remains active; the client does not simultaneously keep a primary socket active for that visit. An old primary lacking negotiated completion support gets no separate backup completion connection. Existing users need this client update; deploying the Worker alone does not remove old-client traffic.
 
+## Optional v6 Hotspot announcer (local implementation, rollout pending)
+
+`hotspot-announcer-v1` in welcome enables optional boolean `canAnnounce` in H hello. Only the authenticated sender can advertise its own eligibility. Omission identifies a legacy sender; false opts out. Snapshots include `announcer` as a raw roster UUID or null, separately from the unchanged actual `leader`. Clients must gate both default notices and Announce All on that role and treat null as no authority.
+
+Selection freezes at the first finalized assignment's existing two-second notice grace, after current hellos have had time to arrive. A live legacy leader retains exclusive authority. Otherwise select the prior eligible announcer for this exact roster, then the eligible actual leader, then the lowest UUID among eligible clients. Eligibility requires a live, present, ticket-confirmed sender with `canAnnounce:true`. Selection (including null) stays fixed for this reconciled run; departure, opt-out or disconnect suspends notices rather than electing a replacement. The next genuine visit uses existing visit/run reconciliation and can select a replacement. Reconnecting the same elected sender resumes its role. All-legacy runs retain existing leader-only behavior.
+
+Only the elected, currently eligible sender can acknowledge any finalized assignment using its existing `run:player` notice ID, including assignments delivered by Announce All. Send acknowledgments after actual chat delivery. Notice IDs, finalized locks, display suppression, per-run receipts and replay boundaries remain intact. Primary filters notifications per authenticated raw recipient UUID; backup already constructs recipient-specific snapshots. A later legacy leader cannot receive a fallback's notices.
+
+Sticky selection survives restarts and lobby changes within the same exact roster and provider. Primary uses its bounded party history; backup uses a bounded 256-roster, 30-day table, checkpointed once per election. There is no new public endpoint, DO namespace, credential or transport version. Primary and backup do not mirror election or receipt state. Existing backup `instructed` bootstrap must carry already announced assignments across provider changes; exactly-once chat across a lost acknowledgment/provider failure is not guaranteed. The actual leader is the existing sender-authenticated client declaration, not a new Hypixel server verification. Local tests do not certify real mixed-mod gameplay.
+
 
 ## Pending primary migration
 

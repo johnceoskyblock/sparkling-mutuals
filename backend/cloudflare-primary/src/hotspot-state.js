@@ -32,6 +32,10 @@ export function updateRun(run, actor, message, connection, now) {
     }
     run.participants[actor] = true; delete run.departed[actor];
     run.connections[actor] = { id: connection.id, expires: connection.expires, display: message.display };
+    if (message.canAnnounce !== undefined) {
+      run.announcerMode = true;
+      (run.announcerClients ??= {})[actor] = message.canAnnounce;
+    } else if (run.announcerClients) delete run.announcerClients[actor];
     run.present[actor] = true;
     run.ticketed[actor] = message.ticketed === true || !!run.reports[actor];
     if (modernHello(message)) { run.visits ??= {}; run.visits[actor] = message.visitId; }
@@ -56,7 +60,7 @@ export function updateRun(run, actor, message, connection, now) {
       run.reports[message.player] = message.biome;
       run.ticketed[message.player] = true;
     }
-  } else if (message.action === "ack" && run.leader === actor) {
+  } else if (message.action === "ack" && announcementAuthority(run) === actor && activeAnnouncer(run,actor,now)) {
     const member = run.roster.find(value => notificationId(run, value) === message.id);
     if (member && run.assignments[member]) run.acknowledged[member] = true;
   } else if (message.action === "leave") {
@@ -87,6 +91,7 @@ function rememberDisplays(run, now) {
 }
 export function advance(run, wins, now) {
   if (run.conflict || run.ended) return;
+  electAnnouncer(run, now);
   for (const member of Object.keys(run.assignments))
     if (now >= run.assignedAt[member] + ASSIGNMENT_NOTICE_GRACE_MS) run.notificationReady[member] = true;
   rememberDisplays(run, now);
@@ -97,6 +102,24 @@ export function advance(run, wins, now) {
     allocate(run, wins, now); run.lateAt = null;
   }
   rememberDisplays(run, now);
+}
+export function announcementAuthority(run) {
+  return run.announcerMode ? (run.announcerFrozen ? run.announcer : null) : run.leader;
+}
+function activeAnnouncer(run,id,now) {
+  return run.connections[id]?.expires > now && !run.departed[id]
+    && (run.announcerClients?.[id] === undefined || run.announcerClients[id] === true && eligible(run,id));
+}
+function electAnnouncer(run, now) {
+  if (!run.announcerMode || run.announcerFrozen || !Object.values(run.assignedAt).some(at => now >= at + ASSIGNMENT_NOTICE_GRACE_MS)) return;
+  const live = id => run.connections[id]?.expires > now && !run.departed[id];
+  const candidates = run.roster.filter(id => live(id) && eligible(run,id) && run.announcerClients?.[id] === true).sort();
+  // A legacy leader cannot interpret the new role. Reserve its existing authority.
+  const legacyLeader = run.leader && live(run.leader) && run.announcerClients?.[run.leader] === undefined;
+  run.announcer = legacyLeader ? run.leader : candidates.includes(run.previousAnnouncer) ? run.previousAnnouncer
+    : candidates.includes(run.leader) ? run.leader : candidates[0] ?? null;
+  run.announcerFrozen = true;
+  run.announcerSelectedAt = now;
 }
 function deadline(run) {
   if (run.firstReport === null) return null;
@@ -133,15 +156,15 @@ function allocate(run, wins, now) {
 export function notificationId(run, member) { return run.id + ":" + member; }
 export function snapshot(run, wins, now) {
   const notifications = [];
-  const leader = run.connections[run.leader];
-  if (!run.conflict && !run.ended && leader && leader.expires > now) for (const [member, destination] of Object.entries(run.assignments)) {
+  const announcer = announcementAuthority(run);
+  if (!run.conflict && !run.ended && activeAnnouncer(run,announcer,now)) for (const [member, destination] of Object.entries(run.assignments)) {
     const target = run.connections[member];
     if (eligible(run, member) && !run.displayed?.[member] && !run.acknowledged[member]
         && now >= run.assignedAt[member] + ASSIGNMENT_NOTICE_GRACE_MS && !(target?.display && target.expires > now))
       notifications.push({ id: notificationId(run, member), player: member, biome: destination });
   }
   return { version: 1, run: run.id, revision: run.revision, assignments: run.assignments, fairness: wins,
-    leader: run.leader, notifications, conflict: run.conflict, initialDone: run.initialDone, reports: {...run.reports} };
+    leader: run.leader, announcer, notifications, conflict: run.conflict, initialDone: run.initialDone, reports: {...run.reports} };
 }
 export function nextDeadline(run, now) {
   if (run.conflict || run.ended) return null;
@@ -157,6 +180,7 @@ export function nextDeadline(run, now) {
 export function validHotspotMessage(value, roster) {
   if (!value || typeof value !== "object" || value.version !== 1 || !validRunFields(value)) return false;
   if (value.action === "hello") return typeof value.display === "boolean" && typeof value.leader === "boolean"
+    && (value.canAnnounce === undefined || typeof value.canAnnounce === "boolean")
     && (value.ticketed === undefined || typeof value.ticketed === "boolean")
     && Array.isArray(value.present) && value.present.length <= 4 && new Set(value.present).size === value.present.length
     && value.present.every(member => roster.includes(member))

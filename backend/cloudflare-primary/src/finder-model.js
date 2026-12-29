@@ -22,13 +22,21 @@ const obj = (v) => {
   return v;
 };
 const modes = ["unique", "full_clear", "sparkling", "warp_doom", "warp_wumpa"];
+const gearRequirements = ["masterful_capture_balls", "eagle_pet", "majestic_belt"];
 function parseDraft(v) {
   const b = obj(v);
   need(modes.includes(b.mode) && typeof b.hotspot === "boolean");
   need(Array.isArray(b.members) && b.members.length >= 1 && b.members.length <= 4);
   const members = b.members.map(id);
   need(new Set(members).size === members.length);
-  return { mode: b.mode, hotspot: b.hotspot, members };
+  need(b.minimumSafariLevel === undefined || Number.isInteger(b.minimumSafariLevel)
+    && b.minimumSafariLevel >= 1 && b.minimumSafariLevel <= 2147483647);
+  const gear = b.requiredGear === undefined ? [] : b.requiredGear;
+  need(Array.isArray(gear) && gear.length <= gearRequirements.length
+    && gear.every(value => gearRequirements.includes(value)) && new Set(gear).size === gear.length);
+  return { mode: b.mode, hotspot: b.hotspot, members,
+    ...(b.minimumSafariLevel === undefined ? {} : { minimumSafariLevel: b.minimumSafariLevel }),
+    requiredGear: gearRequirements.filter(value => gear.includes(value)) };
 }
 class FinderStore {
   listings = [];
@@ -54,11 +62,14 @@ class FinderStore {
   publish(self, username, d, now) {
     id(self);
     name(username);
+    d = parseDraft(d);
     this.prune(now);
     need(d.members.includes(self));
     const old = this.listings.find((x) => x.id === self);
     need(old || this.listings.length < 200, "capacity");
-    const changed = old && (old.mode !== d.mode || old.hotspot !== d.hotspot);
+    const changed = old && (old.mode !== d.mode || old.hotspot !== d.hotspot
+      || old.minimumSafariLevel !== d.minimumSafariLevel
+      || JSON.stringify(old.requiredGear ?? []) !== JSON.stringify(d.requiredGear));
     const revision = !old || changed ? crypto.randomUUID() : old.revision;
     if (changed) this.joins = this.joins.filter((x) => x.host !== self);
     this.joins = this.joins.filter((x) => x.host !== self || !d.members.includes(x.guest));

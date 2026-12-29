@@ -14,6 +14,26 @@ function fixture() {
  return {state,db};
 }
 const send=(authority,value,path='/update')=>authority.fetch(new Request('https://internal'+path,{method:'POST',body:JSON.stringify(value)}));
+
+test('announcer survives room-local restart and next lobby; older selections cannot overwrite it',async()=>{
+ const centralState=fixture(),first=fixture(),second=fixture(),originalNow=Date.now;let now=originalNow();Date.now=()=>now;
+ try {
+  const central=new PartyCoordination(centralState.state,{});
+  const env={PARTY_COORDINATION:{idFromName:x=>x,get:()=>({fetch:(url,options)=>central.fetch(new Request(url,options))})}};
+  const roster=['a','b'].map(v=>v.repeat(32)),room='r'.repeat(32),local=new PartyCoordination(first.state,env,()=>{});
+  const request=(i,which=room)=>({roster,actor:roster[i],room:which,connection:{id:String(i),expires:now+600000},
+   message:{version:1,action:'hello',display:false,ticketed:true,canAnnounce:true,leader:i===1,present:[],locked:{}}});
+  await send(local,request(0));await send(local,request(1));
+  for(let i=0;i<2;i++)await send(local,{...request(i),message:{version:1,action:'report',player:roster[i],biome:i?'ICY':'FOREST'}});
+  now+=2000;const elected=await (await send(local,request(0))).json();assert.equal(elected.announcer,roster[1]);
+  const restarted=new PartyCoordination(first.state,env,()=>{});assert.equal((await (await send(restarted,request(0))).json()).announcer,roster[1]);
+  const next=new PartyCoordination(second.state,env,()=>{});await send(next,request(0,'s'.repeat(32)));
+  assert.equal(next.load('g:'+roster.join(':')).runs['s'.repeat(32)].previousAnnouncer,roster[1]);
+  const group=central.load('g:'+roster.join(':'));
+  const stale=await send(central,{...request(0),epoch:group.epoch,announcer:roster[0],selectedAt:now-1},'/announcer');assert.equal(stale.status,200);
+  assert.equal(central.load('g:'+roster.join(':')).previousAnnouncer,roster[1]);
+ }finally{Date.now=originalNow;for(const f of [centralState,first,second])f.db.close();}
+});
 test('room-local live coordination uses two shared calls for a four-player allocation; retry never double-counts fairness',async()=>{
  const centralState=fixture(),localState=fixture();
  try {

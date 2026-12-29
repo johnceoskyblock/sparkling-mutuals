@@ -1,3 +1,6 @@
+import {migratePreferences} from './preferences-migration';
+import {CounterReservations} from './counter-reservations';
+import {scheduleAlarm} from './alarm';
 import {CompletionAttachment,receiveCompletion,completionFrame} from './completion';
 import {DurableObject} from 'cloudflare:workers';
 import {issueToken,verifyToken} from './auth';
@@ -12,25 +15,28 @@ function transportVersion(request:Request){
  return version===2||version===3?version:1;
 }
 export default {fetch(request:Request,env:Env){
+ const path=new URL(request.url).pathname;
+ if(!((path==='/v1/auth/uuid/session'||path==='/v1/route')&&request.method==='POST')&&
+    !((path==='/v1/sync'||path==='/v1/completion-sync')&&request.method==='GET'))return json({error:'not found'},404);
  if(new URL(request.url).pathname==='/v1/sync'&&request.headers.get('Upgrade')?.toLowerCase()==='websocket'&&
     transportVersion(request)<Number(env.SYNC_MIN_PROTOCOL??1))
   return Response.json({error:'sync_update_required'},{status:426,headers:{'x-safari-sync-update-required':'true','Cache-Control':'no-store'}});
  return env.COORDINATOR.get(env.COORDINATOR.idFromName('coordinator-v1')).fetch(request);
 }};
 export class Coordinator extends DurableObject<Env> {
+ private counters:CounterReservations;
+ private alarmQueue:Promise<void>=Promise.resolve();
  constructor(ctx:DurableObjectState,env:Env){super(ctx,env);
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, lobby TEXT NOT NULL, renewed INTEGER NOT NULL, routing TEXT NOT NULL, allocation TEXT NOT NULL)');
   ctx.storage.sql.exec('CREATE INDEX IF NOT EXISTS rooms_lobby ON rooms(lobby)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS budgets (id TEXT PRIMARY KEY, expires INTEGER NOT NULL, count INTEGER NOT NULL)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS backup_fairness (roster TEXT PRIMARY KEY, updated INTEGER NOT NULL, counts TEXT NOT NULL)');
-  ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS hotspot_preferences (roster TEXT NOT NULL, player TEXT NOT NULL, updated INTEGER NOT NULL, ranking TEXT NOT NULL, PRIMARY KEY(roster,player))');
+  ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS hotspot_announcers (roster TEXT PRIMARY KEY, updated INTEGER NOT NULL, player TEXT NOT NULL)');
+  migratePreferences(ctx.storage);
+  this.counters=new CounterReservations(ctx.storage.sql);
  }
  private budget(id:string,limit:number,window:number,now:number){
-  const expires=Math.floor(now/window)*window+window,key=id+':'+expires;
-  const old=this.ctx.storage.sql.exec<{count:number}>('SELECT count FROM budgets WHERE id=?',key).toArray()[0]?.count??0;
-  if(old>=limit)return false;
-  this.ctx.storage.sql.exec('DELETE FROM budgets WHERE expires<=?',now);
-  this.ctx.storage.sql.exec('INSERT INTO budgets(id,expires,count) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET count=excluded.count',key,expires,old+1);return true;
+  return this.counters.take(id,limit,window,now);
  }
  private load(id:string){const row=this.ctx.storage.sql.exec<{routing:string;allocation:string}>('SELECT routing,allocation FROM rooms WHERE id=?',id).toArray()[0];return row?{routing:JSON.parse(row.routing) as RouteRoom,allocation:Allocation.restore(JSON.parse(row.allocation))}:null;}
  private cachedPreferences(roster:string[],now:number):Record<string,Biome[]>{
@@ -42,13 +48,23 @@ export class Coordinator extends DurableObject<Env> {
   this.ctx.storage.sql.exec('DELETE FROM hotspot_preferences WHERE updated<=?',now-30*86400000);
   this.ctx.storage.sql.exec('DELETE FROM hotspot_preferences WHERE rowid IN (SELECT rowid FROM hotspot_preferences ORDER BY updated DESC LIMIT -1 OFFSET 1024)');
  }
- private save(r:RouteRoom,a:Allocation){this.ctx.storage.sql.exec('INSERT INTO rooms(id,lobby,renewed,routing,allocation) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET renewed=excluded.renewed,routing=excluded.routing,allocation=excluded.allocation',r.generation,r.lobby,r.renewed,JSON.stringify(r),JSON.stringify(a));
+ private save(r:RouteRoom,a:Allocation){
+  if(a.announcerFrozen&&!a.announcerRecorded&&a.announcer){
+   const prior=this.ctx.storage.sql.exec<{player:string;updated:number}>('SELECT player,updated FROM hotspot_announcers WHERE roster=?',r.roster.join(',')).toArray()[0];
+   if(!prior||prior.updated<a.announcerSelectedAt){
+    this.ctx.storage.sql.exec('INSERT INTO hotspot_announcers(roster,updated,player) VALUES(?,?,?) ON CONFLICT(roster) DO UPDATE SET updated=excluded.updated,player=excluded.player',r.roster.join(','),a.announcerSelectedAt,a.announcer);
+    this.ctx.storage.sql.exec('DELETE FROM hotspot_announcers WHERE updated<=?',Date.now()-30*86400000);
+    this.ctx.storage.sql.exec('DELETE FROM hotspot_announcers WHERE roster IN (SELECT roster FROM hotspot_announcers ORDER BY updated DESC LIMIT -1 OFFSET 256)');
+   }
+  }
+  if(a.announcerFrozen)a.announcerRecorded=true;
+  this.ctx.storage.sql.exec('INSERT INTO rooms(id,lobby,renewed,routing,allocation) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET renewed=excluded.renewed,routing=excluded.routing,allocation=excluded.allocation',r.generation,r.lobby,r.renewed,JSON.stringify(r),JSON.stringify(a));
   const group=r.roster.join(','),counts=JSON.stringify(a.backupWins),old=this.ctx.storage.sql.exec<{counts:string}>('SELECT counts FROM backup_fairness WHERE roster=?',group).toArray()[0];
   if(Object.keys(a.backupWins).length&&old?.counts!==counts){this.ctx.storage.sql.exec('DELETE FROM backup_fairness WHERE updated<?',Date.now()-30*86400000);this.ctx.storage.sql.exec('INSERT INTO backup_fairness(roster,updated,counts) VALUES(?,?,?) ON CONFLICT(roster) DO UPDATE SET updated=excluded.updated,counts=excluded.counts',group,Date.now(),counts);this.ctx.storage.sql.exec('DELETE FROM backup_fairness WHERE roster IN (SELECT roster FROM backup_fairness ORDER BY updated DESC LIMIT -1 OFFSET 256)');}
  }
  private welcome(s:Attachment,roster=s.roster){return {type:'welcome',self:s.self,roster,
   hotspotPreference:this.cachedPreferences(s.roster,Date.now())[s.self],connectionId:s.protocol?.connectionId,
-  features:['hotspots-v1','biome-reports-v1','room-sparklings-v1','failover-bootstrap-v1','hotspot-preferences-v1',
+  features:['hotspots-v1','hotspot-announcer-v1','biome-reports-v1','room-sparklings-v1','failover-bootstrap-v1','hotspot-preferences-v1',
    ...(s.protocol?['run-reconciliation-v1','critter-completion-v1']:[]),
    ...(s.protocol?.efficient?['efficient-transport-v1','roster-expand-v1','visit-ended-v1']:[])]};}
  private expand(ws:WebSocket,s:Attachment,v:Record<string,unknown>,now:number){
@@ -115,11 +131,15 @@ export class Coordinator extends DurableObject<Env> {
  }
  private completionSockets(room:string){return this.ctx.getWebSockets().filter(ws=>{const s=ws.deserializeAttachment() as CompletionAttachment;return s?.channel==='completion'&&s.room===room&&s.expires>Date.now();});}
  private validCompletion(s:CompletionAttachment,now:number){const r=this.load(s.room)?.routing,m=r?.members[s.self];return !!r&&!!m&&!m.retired&&m.nonce===s.nonce&&r.roster.join()===s.roster.join()&&now-r.renewed<600000&&now<s.expires;}
- private async schedule(){
+ private schedule(){
+  const operation=this.alarmQueue.then(()=>this.scheduleNow());
+  this.alarmQueue=operation.catch(()=>{});return operation;
+ }
+ private async scheduleNow(){
   const now=Date.now();let next=Infinity;
   for(const ws of this.ctx.getWebSockets()){const s=ws.deserializeAttachment() as Attachment;if(s.expires<=now)continue;next=Math.min(next,s.expires);if((s as any).channel==='completion')continue;const r=this.room(s.room);if(r?.ready&&r.allocation.due!==null)next=Math.min(next,Math.max(now+1,r.allocation.due));
    for(const at of Object.values(r?.allocation.assignedAt??{}))if(at+2000>now)next=Math.min(next,at+2000);}
-  if(Number.isFinite(next))await this.ctx.storage.setAlarm(next);else await this.ctx.storage.deleteAlarm();
+  await scheduleAlarm(this.ctx.storage,next);
  }
  async fetch(req:Request):Promise<Response>{
   const now=Date.now(),url=new URL(req.url);
@@ -152,6 +172,7 @@ export class Coordinator extends DurableObject<Env> {
     const priorWins=this.ctx.storage.sql.exec<{counts:string}>('SELECT counts FROM backup_fairness WHERE roster=? AND updated>?',result.room.roster.join(','),now-30*86400000).toArray()[0];
     const continuing=old&&old.r.generation===result.generation;
     const a=continuing?Allocation.restore(JSON.parse(old.row.allocation)):new Allocation(result.room.roster,priorWins?JSON.parse(priorWins.counts):{});
+    if(!continuing)a.previousAnnouncer=this.ctx.storage.sql.exec<{player:string}>('SELECT player FROM hotspot_announcers WHERE roster=? AND updated>?',result.room.roster.join(','),now-30*86400000).toArray()[0]?.player??null;
     if(old&&old.r.generation!==result.generation)this.ctx.storage.sql.exec('DELETE FROM rooms WHERE id=?',old.r.generation);
     if(!continuing||a.roster.join()!==result.room.roster.join())a.preferences=this.cachedPreferences(result.room.roster,now);
     if(a.roster.join()!==result.room.roster.join()){a.roster=result.room.roster;a.fairness={};a.backupWins={};a.seeded=null;}

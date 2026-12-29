@@ -52,6 +52,34 @@ try{
   assert.ok(guestFrames.find(f=>f.requestId==='b'.repeat(32)).error);
   await call('/cancel',{request:result.request.id},guest.token);await call('/remove',{},host.token);
  });
+ await test('listing requirements round-trip through HTTP, events, heartbeat and edits without join enforcement',async()=>{
+  const host=await actor(),guest=await actor(),frames=[];
+  const response=await mf.dispatchFetch(base+'/events',{headers:{Upgrade:'websocket',Authorization:'Bearer '+guest.token}});
+  assert.equal(response.status,101);const ws=response.webSocket;ws.addEventListener('message',e=>frames.push(JSON.parse(e.data)));ws.accept();sockets.push(ws);
+  const draft={mode:'unique',hotspot:true,members:[host.self],minimumSafariLevel:42,requiredGear:['majestic_belt','eagle_pet']};
+  const created=await (await call('/publish',draft,host.token)).json();
+  assert.equal(created.minimumSafariLevel,42);assert.deepEqual(created.requiredGear,['eagle_pet','majestic_belt']);
+  const snapshot=await state(guest);assert.ok(snapshot.capabilities.includes('listing-requirements-v1'));
+  assert.equal(snapshot.parties.find(p=>p.id===host.self).minimumSafariLevel,42);
+  await until(()=>frames.some(f=>f.parties?.some(p=>p.id===host.self&&p.minimumSafariLevel===42)));
+  const request=await (await call('/join',{host:host.self},guest.token)).json();assert.equal(request.host,host.self);
+  const refresh=await (await call('/publish',{...draft,requiredGear:['eagle_pet','majestic_belt']},host.token)).json();
+  assert.equal(refresh.revision,created.revision);assert.equal((await state(guest)).requests[0].id,request.id);
+  const updated=await (await call('/publish',{...draft,minimumSafariLevel:43},host.token)).json();
+  assert.notEqual(updated.revision,created.revision);assert.equal((await state(guest)).requests.length,0);
+  const cleared=await (await call('/publish',{mode:'unique',hotspot:true,members:[host.self]},host.token)).json();
+  assert.equal(cleared.minimumSafariLevel,undefined);assert.deepEqual(cleared.requiredGear,[]);
+  assert.equal((await call('/join',{host:host.self},guest.token)).status,200,'legacy join stays valid');
+  await call('/remove',{},host.token);
+ });
+ await test('malformed optional requirements cannot replace an existing listing',async()=>{
+  const host=await actor();await publish(host);const before=(await state(host)).parties.find(p=>p.id===host.self);
+  for(const extra of [{minimumSafariLevel:0},{minimumSafariLevel:null},{minimumSafariLevel:1.5},{requiredGear:['unknown']},{requiredGear:['eagle_pet','eagle_pet']}]){
+   assert.equal((await call('/publish',{mode:'unique',hotspot:true,members:[host.self],...extra},host.token)).status,400);
+   assert.equal((await state(host)).parties.find(p=>p.id===host.self).revision,before.revision);
+  }
+  await call('/remove',{},host.token);
+ });
  await test('authenticated Finder events replace the server socket without losing its listing',async()=>{
   const a=await actor(),b=await actor(),frames=[];
   const first=await mf.dispatchFetch(base+'/events',{headers:{Upgrade:'websocket',Authorization:'Bearer '+a.token}});

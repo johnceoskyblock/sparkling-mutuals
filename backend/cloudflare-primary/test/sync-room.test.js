@@ -3,6 +3,17 @@ import test from "node:test";
 
 import { allowMessage, sameRoster, validState, mergeSparkling, SyncRoom, canonicalLobbyId } from "../src/sync-room.js";
 
+test('fallback notices reach only elected raw UUID, including legacy peers and replay aliases',()=>{
+ const room=new SyncRoom({getWebSockets:()=>[]});
+ const payload={run:'canonical',announcer:'a'.repeat(32),leader:'b'.repeat(32),notifications:[{id:'notice'}]};
+ for(const [rawSelf,alias,expected] of [['a'.repeat(32),null,1],['b'.repeat(32),null,0],['a'.repeat(32),'alias',1]]){
+  const sent=[],socket={deserializeAttachment:()=>({rawSelf,runId:'canonical',wireRun:alias}),send:s=>sent.push(JSON.parse(s))};
+  room.deliver(socket,{type:'hotspots',payload});assert.equal(sent[0].payload.notifications.length,expected);
+  assert.equal(sent[0].payload.leader,payload.leader);assert.equal(sent[0].payload.run,alias??'canonical');
+ }
+ assert.equal(payload.notifications.length,1,'recipient filtering must not mutate shared snapshot');
+});
+
 test("Sparkling relay isolates groups, deduplicates and retains a complete late-join snapshot", () => {
   const socket = (self, group) => ({
     attachment: { self, group, latest: {}, lastSequence: 0, lease: { expiresAt: Date.now() + 600000 } }, sent: [],

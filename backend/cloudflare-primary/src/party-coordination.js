@@ -45,7 +45,7 @@ export class PartyCoordination {
   async fetch(request) {
     const input = await request.json();
     const path=new URL(request.url).pathname;
-    if(!this.localPublisher && (path==='/history' || path==='/allocate' || path==='/preference'))return historyRequest(this,input,path);
+    if(!this.localPublisher && ['/history','/allocate','/preference','/announcer'].includes(path))return historyRequest(this,input,path);
     // Collect overlapping room-local reports and departures behind one durable commit. Responses
     // are released only after the group's final revision and alarm are durable.
     if(this.localPublisher && ['report','leave','close'].includes(input.message?.action)) {
@@ -106,11 +106,13 @@ export class PartyCoordination {
         const history=await this.history('/history',{roster,actor,room,connection,admissionId:message.visitId ?? connection.id,
           ...(source ? {sourceKey:'g:'+source.roster.slice().sort().join(':')} : {})});
         group.wins=history.wins;group.epoch=history.epoch;
+        group.previousAnnouncer=history.previousAnnouncer ?? null;
         if(history.previous && now-history.previous.touched<=RUN_TTL && !history.previous.ended)run=group.runs[room]=history.previous;
       }
       if (!run) {
         if (Object.keys(group.runs).length >= 32) return;
         run = group.runs[room] = newRun(crypto.randomUUID(), room, roster, now);
+        run.previousAnnouncer=group.previousAnnouncer ?? null;
       }
       if (modernHello(message)) {
         const prior = message.resumeRunId !== run.id ? expansionSource(roster,actor,room,message,key=>this.load(key),now) : null;
@@ -204,16 +206,24 @@ export class PartyCoordination {
     return response.json();
   }
   async advanceRun(run,group,now) {
-    if(!this.localPublisher){advance(run,group.wins,now);return;}
+    const recordAnnouncer=async()=>{
+      if(!run.announcerFrozen || run.announcerRecorded)return;
+      if(this.localPublisher)await this.history('/announcer',{roster:run.roster,actor:run.roster[0],room:run.room,
+        connection:{expires:now},epoch:group.epoch,announcer:run.announcer,selectedAt:run.announcerSelectedAt});
+      group.previousAnnouncer=run.announcer ?? group.previousAnnouncer;
+      run.announcerRecorded=true;
+    };
+    if(!this.localPublisher){advance(run,group.wins,now);await recordAnnouncer();return;}
     const candidate=structuredClone(run),wins={...group.wins},stage=Object.keys(run.assignments).length;
     advance(candidate,wins,now);
-    if(Object.keys(candidate.assignments).length===stage){advance(run,group.wins,now);return;}
+    if(Object.keys(candidate.assignments).length===stage){advance(run,group.wins,now);await recordAnnouncer();return;}
     // One idempotent authority transaction decides each allocation batch using current
     // cross-lobby fairness. Retries cannot increment wins or reshuffle a finalized choice.
     const result=await this.history('/allocate',{roster:run.roster,actor:run.roster[0],room:run.room,
       connection:{expires:Math.max(now,...Object.values(run.connections).map(c=>c.expires))},run,stage});
     group.wins=result.wins;
     for(const key of ['assignments','assignedAt','initialDone','lateAt','displayed','notificationReady'])run[key]=result[key];
+    advance(run,group.wins,now);await recordAnnouncer();
   }
   async arm(notBefore = 0) {
     const due=this.sql.exec("SELECT MIN(due) AS due FROM party_groups").toArray()[0].due;
