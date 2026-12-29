@@ -6,7 +6,7 @@ Run `scripts/Ship.ps1` in PowerShell 7 to handle the mechanical Git/GitHub steps
 
 Ship from `johnceoskyblock/sparkling-mutuals`. Use one PR into protected `master` and one version tag per release. The former Standard fork is a migration reference. [Edition layout](EDITION_CONSOLIDATION_HANDOFF.md)
 
-This repository uses `release_artifact_layout=editions`. The release workflow verifies all nine combinations and publishes the JARs and `build-manifest.json` to GitHub. It then publishes only the verified, unsuffixed Standard JARs to Modrinth as separate Minecraft versions.
+This repository uses `release_artifact_layout=editions`. The release workflow verifies all nine combinations and publishes the JARs and `build-manifest.json` to GitHub. Publishing is GitHub-only. The publish-modrinth job is disabled for all tags.
 
 The plain JAR filename identifies Standard. GitHub releases use `-full` and `-full-no-auto-update` before the `+mc` suffix. Use the first explicitly named Full JAR for manual upgrades from builds whose update checker expects the old filename.
 
@@ -45,7 +45,7 @@ gh auth setup-git --hostname github.com
 
 Verify PowerShell 7 is available with `pwsh --version` in a newly opened terminal. Codex's bundled PowerShell is private to its environment and does not make `pwsh` available in a regular Command Prompt. Git must also be available. The script uses GitHub CLI's saved authentication, never a token pasted into the script. Normal repository rules, reviews, and required checks apply; it never uses administrator bypasses.
 
-### Modrinth token
+### Modrinth token (only if publishing is re-enabled)
 
 Add the Modrinth personal access token as the repository Actions secret **MODRINTH_TOKEN**. Use a token with permission to create versions on Sparkling Mutuals and to read the project and its versions if they are private.
 
@@ -92,7 +92,7 @@ Release mode also:
 4. Lets the tag-triggered Actions build, test, and verify Minecraft **26.2, 26.3, and 26.4**, then publish the verified JARs.
 5. Checks the published release identity, latest-release metadata, tag, notes, and title. Downloads the expected GitHub assets and verifies sizes and SHA-256 hashes. For the consolidated layout, it also checks the manifest's version, Minecraft targets, and JAR sizes and hashes against the verified assets.
 
-The tag workflow uploads one Modrinth version per Minecraft target after GitHub publication succeeds. For example, Minecraft 26.3 gets version number `5.1.0+mc26.3` and title `5.1.0 for 26.3`. Each upload declares Fabric API and Fabric Language Kotlin and includes shared and Standard-relevant sections from the published GitHub release body in the Modrinth changelog. Full-only sections and their subsections, plus download/installation tables, are omitted. In-game What’s New content remains separately bundled. Missing or entirely Full-only notes stop publication before any upload. Existing matching versions with different notes require manual review and are never overwritten. Stable tags use the Release channel and supported beta tags use Beta. A manual workflow rehearsal runs the publisher tests and builds artifacts.
+If re-enabled, the tag workflow uploads one Modrinth version per Minecraft target after GitHub publication succeeds. For example, Minecraft 26.3 gets version number `5.1.0+mc26.3` and title `5.1.0 for 26.3`. Each upload declares Fabric API and Fabric Language Kotlin and includes shared and Standard-relevant sections from the published GitHub release body in the Modrinth changelog. Full-only sections and their subsections, plus download/installation tables, are omitted. In-game What’s New content remains separately bundled. Missing or entirely Full-only notes stop publication before any upload. Existing matching versions with different notes require manual review and are never overwritten. Stable tags use the Release channel and supported beta tags use Beta. A manual workflow rehearsal runs the publisher tests and builds artifacts.
 
 If the Modrinth job fails after GitHub has published, fix the cause and rerun failed jobs on the same Actions run. The job skips matching uploads and reports conflicts with existing files. This workflow applies to future release tags containing the integration.
 
@@ -122,4 +122,4 @@ CLI references: [PR merge and expected head](https://cli.github.com/manual/gh_pr
 
 ### Publish a beta through Ship
 
-Use the ordinary versioned command with an unused beta version, for example `-Version 5.0.5-beta.1`. Preview first and review all pending commits/changes. The script verifies all nine assets, the matching prerelease flag and that the latest stable release identity has not changed. It never silently promotes a beta to stable. The tag workflow publishes Standard to Modrinth's Beta channel; Full editions stay on GitHub. The normal stable command and its verification remain unchanged. A stable release can promote a higher beta base (for example5.0.5-beta.2 to5.0.5); rerunning the same tag remains prohibited.
+Use the ordinary versioned command with an unused beta version, for example `-Version 5.0.5-beta.1`. Preview first and review all pending commits/changes. The script verifies all nine assets, the matching prerelease flag and that the latest stable release identity has not changed. It never silently promotes a beta to stable. Beta builds also stay on GitHub. The normal stable command and its verification remain unchanged. A stable release can promote a higher beta base (for example5.0.5-beta.2 to5.0.5); rerunning the same tag remains prohibited.
