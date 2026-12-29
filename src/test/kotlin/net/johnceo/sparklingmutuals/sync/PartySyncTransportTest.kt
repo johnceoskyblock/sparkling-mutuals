@@ -12,6 +12,45 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class PartySyncTransportTest {
+    @Test fun `auth and handshake throttling persist through retry until a different failure`() {
+        for(handshake in listOf(false,true)) {
+            val server=com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1",0),0)
+            val status=java.util.concurrent.atomic.AtomicInteger(429)
+            server.createContext("/") { exchange ->
+                exchange.use {
+                    if(handshake && it.requestURI.path=="/auth") {
+                        val body="""{"token":"local-test-token","expiresInSeconds":900}""".toByteArray()
+                        it.sendResponseHeaders(200,body.size.toLong())
+                        it.responseBody.write(body)
+                    } else {
+                        it.responseHeaders.add("Retry-After","45")
+                        it.sendResponseHeaders(status.get(),-1)
+                    }
+                }
+            }
+            server.start()
+            val host="127.0.0.1:${server.address.port}"
+            val transport=PartySyncTransport(URI.create("http://$host/auth"),URI.create("ws://$host/sync"))
+            val self="0".repeat(31)+"1"
+            val ctx=PartySyncTransport.Context("miniTest",self,listOf(self,"0".repeat(31)+"2"))
+            try {
+                val start=System.currentTimeMillis()
+                transport.tick(ctx,start)
+                val deadline=start+6000
+                while(!transport.primaryRateLimited && System.currentTimeMillis()<deadline) Thread.sleep(10)
+                assertTrue(transport.primaryRateLimited)
+                val retry=transport.developerSnapshot()["retryAtMillis"] as Long
+                assertTrue(retry>=start+45000)
+                transport.tick(ctx,retry-1)
+                assertTrue(transport.primaryRateLimited)
+                status.set(500)
+                transport.tick(ctx,retry)
+                while(transport.primaryRateLimited && System.currentTimeMillis()<deadline) Thread.sleep(10)
+                assertFalse(transport.primaryRateLimited)
+            } finally { transport.close(false);server.stop(0) }
+        }
+    }
+
     @Test fun `real asynchronous transport validates welcome serializes sends and flushes leave before close`() {
         val frames=CopyOnWriteArrayList<String>()
         val failure=AtomicReference<Throwable>()

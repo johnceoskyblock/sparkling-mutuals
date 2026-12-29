@@ -14,7 +14,7 @@ internal object SettingsOrder {
             "autoParty", "autoPartyOnlineOnly", "list", "refresh", "leech", "whitelist", "autoReconnectHypixel", "autoJoinSkyBlock", "autoEnter"),
         "Safari" to listOf("alerts", "capture", "interactions", "entry", "entryCooldown", "teammates", "visibility", "gambling"),
         "SafariCaptureSettings" to listOf("experimentalCapsulePath", "capsulePathWidth", "showCapsuleGuideThroughTerrain",
-            "recatch", "gazerBed", "autoClicker", "doomTimer", "doomTicks", "doomLead", "doomAppearance"),
+            "recatch", "gazerBed", "autoLeaveGazerBed", "autoClicker", "doomTimer", "doomTicks", "doomLead", "doomAppearance"),
         "SafariEntrySettings" to listOf("autoSelectTicket", "ticketPreference", "holdManagerOnKick"),
         "SafariVisibilitySettings" to listOf("hideCaptureChat", "chatToggles", "clearWater", "waterOpacity",
             "icyFrost", "darkness", "hideGroundCapsules", "hideFlyingCapsules", "capsuleHideDistance", "paintings"),

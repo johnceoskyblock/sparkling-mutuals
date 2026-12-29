@@ -174,22 +174,26 @@ object SafariPartySync {
         val confirmed=initialize(client)
         val current=state ?: return
         val server=lobby ?: return
-        val run=SafariTracking.ledger.current
-        if (run?.entry?.admission != null || run?.entry?.hotspot != null) ticketed = true
         val context=PartySyncTransport.Context(server,current.self,current.roster.sorted())
-        val roomStatus=transport.roomStatus()
-        val usable=roomStatus.ready && (!roomStatus.atomic || entryDiscoveries.snapshot(roomStatus.generation)!=null) ||
-            transport.runCapability && transport.coordinationAvailable
-        if(!transport.updateRequired && routing.tick(context,now,usable,matchingParty) && routing.provider=="backup") {
-            val generation=routing.generation
-            val origin=routing.backupOrigin
-            if(generation!=null && origin!=null && current.transitionAuthority("backup",generation)) {
-                entryDiscoveries.welcome(-1,false);startingFoodBalances.clear();bootstrapQueue.clear()
-                acknowledgments.clear();instructionAcknowledgments.clear()
-                transport.useBackup(origin,generation,routing.nonce)
-                client.player?.sendSystemMessage(net.minecraft.network.chat.Component.literal("[SM] Shared Safari sync switched to backup."))
+        // Serialize queued recovery, route acceptance and adoption with transport callbacks.
+        synchronized(transport) {
+            val roomStatus=if(transport.roomStatus().context==context) transport.drainIncoming() else transport.roomStatus()
+            if(state !== current || lobby != server) return
+            val usable=roomStatus.ready && (!roomStatus.atomic || entryDiscoveries.snapshot(roomStatus.generation)!=null) ||
+                transport.runCapability && transport.coordinationAvailable
+            if(!transport.updateRequired && routing.tick(context,now,usable,matchingParty,transport.primaryRateLimited) && routing.provider=="backup") {
+                val generation=routing.generation
+                val origin=routing.backupOrigin
+                if(generation!=null && origin!=null && current.transitionAuthority("backup",generation)) {
+                    entryDiscoveries.welcome(-1,false);startingFoodBalances.clear();bootstrapQueue.clear()
+                    acknowledgments.clear();instructionAcknowledgments.clear()
+                    transport.useBackup(origin,generation,routing.nonce)
+                    client.player?.sendSystemMessage(net.minecraft.network.chat.Component.literal("[SM] Shared Safari sync switched to backup."))
+                }
             }
         }
+        val run=SafariTracking.ledger.current
+        if (run?.entry?.admission != null || run?.entry?.hotspot != null) ticketed = true
         transport.tick(context,now,confirmed)
         if(transport.updateRequired && !updateNoticeShown) {
             updateNoticeShown=true

@@ -380,6 +380,8 @@ class SafariSettings {
         @ConfigEditorBoolean var recatch = ConfigManager.recatchWaypoint
         @JvmField @ConfigOption(name = "Left-click to leave Gazer beds", desc = "Left-click the sleep screen in Haunted to get out of bed.")
         @ConfigEditorBoolean var gazerBed = ConfigManager.leftClickGazerBed
+        @JvmField @ConfigOption(name = "Auto leave Gazer beds", desc = "Get out automatically once you enter a bed in Haunted during a Safari.")
+        @ConfigEditorBoolean var autoLeaveGazerBed = ConfigManager.autoLeaveGazerBed
         @JvmField @ConfigOption(name = "Doomspiral throw timer", desc = "Show when to throw a capsule while within 10 blocks of Doomspiral.")
         @ConfigEditorBoolean var doomTimer = ConfigManager.doomspiralThrowTimer
         @JvmField @ConfigOption(name = "Doomspiral emergence delay (ticks)", desc = "Time from the spawn cue until Doomspiral can be caught.")
@@ -729,6 +731,7 @@ class SafariSettings {
             ConfigManager::removeIcyFrost to safari.visibility.icyFrost,
             ConfigManager::recatchWaypoint to safari.capture.recatch,
             ConfigManager::leftClickGazerBed to safari.capture.gazerBed,
+            ConfigManager::autoLeaveGazerBed to safari.capture.autoLeaveGazerBed,
             ConfigManager::removeDarkness to safari.darkness,
             ConfigManager::clearWater to safari.visibility.clearWater,
             ConfigManager::sparklingAlert to safari.alert, ConfigManager::sparklingPartyAnnouncer to safari.announce,

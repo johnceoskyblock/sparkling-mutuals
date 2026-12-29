@@ -142,6 +142,7 @@ object ConfigManager {
     var removeIcyFrost = true
     var recatchWaypoint = false
     var leftClickGazerBed = true
+    var autoLeaveGazerBed = false
     var removeDarkness = true
     var clearWater = true
     var waterOpacity = 60
@@ -201,7 +202,7 @@ object ConfigManager {
         ::wumpaSoloPbChat to true, ::wumpaDuoPbChat to true, ::wumpaObservedSoloPbChat to true, ::wumpaObservedDuoPbChat to true,
         ::fullClearPbChat to true, ::uniquePbChat to true, ::partyUniquePbChat to true,
         ::autoReconnectHypixel to false, ::autoJoinSkyBlock to false,
-        ::highlightBeeNests to true, ::removeIcyFrost to true, ::recatchWaypoint to false, ::leftClickGazerBed to true,
+        ::highlightBeeNests to true, ::removeIcyFrost to true, ::recatchWaypoint to false, ::leftClickGazerBed to true, ::autoLeaveGazerBed to false,
         ::removeDarkness to true, ::clearWater to true, ::sparklingAlert to true, ::sparklingCatchCount to true,
         ::sparklingPartyAnnouncer to true, ::catchCountPanel to false, ::autoClicker to true, ::candleHitbox to true, ::holdManagerOnKick to true, ::downtimeCommand to true, ::honeyHives to true, ::huntingBoxValue to true, ::ubiksCubeTimer to false, ::shardSaleGuidance to true, ::skillOverflow to true, ::skillOverflowChat to true, ::skillOverflowNumbers to false, ::estimatedItemValue to true, ::estimatedChestValue to true, ::phantomleafSolver to true, ::achievements to true, ::achievementSound to true, ::achievementsToParty to false, ::runCoinsInstaSell to false,
         ::hideCaptureChat to true, ::hideGroundCapsules to true, ::hideFlyingCapsules to true,
